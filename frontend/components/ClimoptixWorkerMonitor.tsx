@@ -19,10 +19,12 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [logError,setLogError]=useState("");
+  const [logLoaded, setLogLoaded] = useState(false);
   const resultState = useCFDResult(adapter,job);
   const {result,error:resultError,missing:noResult,retry:retryResult} = resultState;
   const [telemetry, setTelemetry] = useState<WorkerTelemetry | null>(null);
   const [busy, setBusy] = useState(false);
+  const diagnostics = useRef<HTMLDetailsElement>(null);
   const {id, studyId, clientRevision} = job;
   const actions = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -39,7 +41,7 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
         if (controller.signal.aborted) return;
         buffer += chunk.text; cursor = chunk.nextCursor;
         if (buffer.length > 8*1024**2) throw new Error("Live log buffer exceeded 8 MB.");
-        setText(buffer); setLogError("");
+        setText(buffer); setLogError(""); setLogLoaded(true);
         if (chunk.telemetry) setTelemetry(chunk.telemetry);
         if (terminalJob(chunk) && chunk.cursor === chunk.nextCursor) return;
         timer = setTimeout(() => void poll(), chunk.text.length >= 128*1024 ? 10 : 1500);
@@ -54,6 +56,18 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
     return () => {controller.abort(); clearTimeout(timer);};
   }, [adapter, id, studyId, clientRevision]);
   const phase = job.phase;
+  const failed = phase === "Failed";
+  const failureLines = useMemo(() => {
+    const check = text.slice(text.lastIndexOf("\n--- checkMesh") + 1).slice(-64000);
+    return [...new Set(check.split(/\r?\n/).filter(line => /\*\*\*|FOAM FATAL/.test(line))
+      .map(line => line.replace(/\*/g, "").trim().slice(0, 500)))].filter(Boolean).slice(0, 8);
+  }, [text]);
+  useEffect(() => {
+    if (failed) {
+      diagnostics.current?.focus({preventScroll:true});
+      diagnostics.current?.scrollIntoView({block:"nearest"});
+    }
+  }, [failed]);
   const log = useMemo(() => parseResidualLog(text), [text]);
   return <section className="cfx-worker-monitor" data-cfx-collapse-root aria-label="Authenticated OpenFOAM job">
     <div className="cfx-panel-actions"><CFDCollapseAll /></div>
@@ -67,7 +81,13 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
       <button disabled={!text} onClick={() => downloadCFD(new Blob([text], {type:"text/plain"}), `${job.id}.log`)}>Download worker log</button>
     </div>
     </details>
-    {(error||logError||resultError||noResult)&&<details open><summary>Job diagnostics</summary>
+    {(failed||error||logError||resultError||noResult)&&<details ref={diagnostics} id="cfx-worker-diagnostics" tabIndex={-1} open><summary>Job diagnostics</summary>
+    {failed && <>
+      <p className="cfx-error">{job.message || "The worker could not finish this simulation."}</p>
+      {older && <p>This failure belongs to the submitted setup. Current settings may differ.</p>}
+      {!!failureLines.length && <><p>Native log highlights:</p><ul>{failureLines.map(line => <li key={line}>{line}</li>)}</ul></>}
+      {!text && !logError && <p>{logLoaded ? "No native log has been retained for this job." : "Loading the native failure log…"}</p>}
+    </>}
     {error && <p className="cfx-error" role="alert">{error}</p>}
     {logError&&<p className="cfx-error" role="alert">{logError}</p>}
     {resultError&&<div role="alert" className="cfx-error"><p>Native result retrieval failed: {resultError} Automatic retries are bounded; the job will not be rerun.</p>
@@ -79,6 +99,6 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
       state={{file:null, samples:log.samples, truncated:log.truncated, reading:false, error:""}} onImport={() => {}} onClear={() => {}} />
     </details><details open><summary>Worker telemetry</summary><CFDWorkerTelemetry data={telemetry} result={result} jobId={job.id}/></details>
     {result && <CFDResultFiles key={job.id} adapter={adapter} job={job} result={result} onVTK={onVTK}/>}
-    <details><summary>Bounded native solver log</summary><pre className="cfx-native-log">{text.slice(-64000)}</pre></details>
+    <details open={failed}><summary>Bounded native solver log</summary><pre className="cfx-native-log">{text.slice(-64000)}</pre></details>
   </section>;
 }

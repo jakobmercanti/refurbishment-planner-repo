@@ -66,7 +66,27 @@ def child_limits() -> None:
     resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
 
 
+def mesh_failure_message(text: str) -> str:
+    """Keep actual checkMesh failures concise; the owner retains the full log."""
+    check = text.rsplit("\n--- checkMesh", 1)[-1]
+    issues = []
+    for line in check.splitlines():
+        if "***" in line or "FOAM FATAL" in line:
+            detail = " ".join(line.replace("*", "").split())[:180]
+            if detail and detail not in issues:
+                issues.append(detail)
+            if len(issues) == 3:
+                break
+    reason = "; ".join(issues) or "Topology or geometry checks did not pass."
+    return "Mesh check failed: " + reason
+
+
 def mesh_metrics(text: str, boundary: str, expected: set[str], scenario: Any) -> dict[str, Any]:
+    # Assess the final check, not intermediate snappyHexMesh quality output.
+    text = text.rsplit("\n--- checkMesh", 1)[-1]
+    if "Mesh OK." not in text or re.search(r"Failed [1-9]\d* mesh checks", text):
+        raise ValueError(mesh_failure_message(text))
+
     def measured(pattern: str, label: str) -> float:
         matches = re.findall(pattern, text)
         if not matches:
@@ -84,17 +104,18 @@ def mesh_metrics(text: str, boundary: str, expected: set[str], scenario: Any) ->
         "maxAspectRatio": measured(r"Max aspect ratio\s*=\s*([\deE+.-]+)", "aspect ratio"),
         "minVolumeM3": measured(r"Min volume\s*=\s*([\deE+.-]+)", "minimum volume"),
     }
-    if "Mesh OK." not in text or re.search(r"Failed [1-9]\d* mesh checks", text):
-        raise ValueError("checkMesh did not pass all topology/geometry checks.")
-    if (
-        metrics["cells"] > m.maxCells
-        or metrics["cells"] < 1
-        or metrics["maxNonOrthogonality"] > m.maxNonOrthogonality
-        or metrics["maxSkewness"] > m.maxSkewness
-        or metrics["maxAspectRatio"] > m.maxAspectRatio
-        or metrics["minVolumeM3"] < m.minVolumeM3
-    ):
-        raise ValueError("Measured mesh quality/cell count exceeds the study's limits.")
+    exceeded = [f"{label} {metrics[key]:.6g} exceeds {limit:.6g}" for key, label, limit in (
+        ("cells", "Cell count", m.maxCells),
+        ("maxNonOrthogonality", "Non-orthogonality (deg)", m.maxNonOrthogonality),
+        ("maxSkewness", "Skewness", m.maxSkewness),
+        ("maxAspectRatio", "Aspect ratio", m.maxAspectRatio),
+    ) if metrics[key] > limit]
+    if metrics["cells"] < 1:
+        exceeded.append("The mesh contains no cells")
+    if metrics["minVolumeM3"] < m.minVolumeM3:
+        exceeded.append(f"Minimum cell volume {metrics['minVolumeM3']:.6g} m3 is below {m.minVolumeM3:.6g} m3")
+    if exceeded:
+        raise ValueError("Mesh quality limits failed: " + "; ".join(exceeded))
     sizes = {name: int(count) for name, count in re.findall(r"(\w+)\s*\{[^{}]*?nFaces\s+(\d+)\s*;[^{}]*\}", boundary)}
     if any(sizes.get(name, 0) <= 0 for name in expected) or any(
         count > 0 and name not in expected for name, count in sizes.items()
@@ -223,6 +244,8 @@ def execute(
                         raise ValueError("Job exceeded its persistent storage limit.")
                     time.sleep(0.25)
                 if process.returncode:
+                    if args[0] == "checkMesh":
+                        raise ValueError(mesh_failure_message(log.read_text(errors="replace")))
                     raise ValueError(f"{args[0]} failed (exit {process.returncode}); inspect the bounded solver log.")
             finally:
                 # Also kill any surviving MPI ranks, including when their launcher exited.

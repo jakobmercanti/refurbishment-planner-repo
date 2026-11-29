@@ -745,6 +745,10 @@ export function ClimoptixWorkspace({
     refreshPreparation();
     openPhase("review");
   };
+  const openJobMonitor = (id: string) => {
+    setSelectedId(id); setPicking(null); selectObject(null);
+    openPhase("results"); setResultsView("monitor");
+  };
   const available = (id: CFDWindowId) =>
     id === "studies" ||
     id === "view" ||
@@ -1120,7 +1124,7 @@ export function ClimoptixWorkspace({
                 onDelete={(id, opener) => setDeleting({ id, opener })}
                 onCancel={id => void cancelJob(id)}
                 onClean={(id, opener) => setCleaning({id, opener})}
-                onOpenMonitor={id => { setSelectedId(id); setPicking(null); openPhase("results"); setResultsView("monitor"); }}
+                onOpenMonitor={openJobMonitor}
                 onClear={setClearing}
                 onReset={() => { const starter = newCFDScenario(project.projectId, "Simulation 1"); starter.seed = scenario?.seed ?? null; void applyDefaults(starter); }}
                 resetting={resetting}
@@ -1225,6 +1229,7 @@ export function ClimoptixWorkspace({
                     {panel.id === "mesh" && (
                       <>
                         <CFDJobProgress name={scenario.name} job={jobs[scenario.id]?.job} operation={jobs[scenario.id]?.operation}
+                          onDetails={() => openJobMonitor(scenario.id)}
                           pending={jobs[scenario.id]?.submitting ? "Checking & submitting…" : jobs[scenario.id]?.dispatched ? "Submission status unknown" : undefined}/>
                         <details id="cfx-setup-panel-domain" open><summary>Domain</summary>
                           <DomainPanel project={project} scenario={scenario} report={activeReport} onChange={change}/>
@@ -1285,6 +1290,7 @@ export function ClimoptixWorkspace({
                           stale || !!activeReport?.validation.errors || !!error
                         }
                         jobProgress={<CFDJobProgress name={scenario.name} job={jobs[scenario.id]?.job} operation={jobs[scenario.id]?.operation}
+                          onDetails={() => openJobMonitor(scenario.id)}
                           pending={jobs[scenario.id]?.submitting?"Checking & submitting…":jobs[scenario.id]?.dispatched?"Submission status unknown":undefined}/>}
                       />
                     )}

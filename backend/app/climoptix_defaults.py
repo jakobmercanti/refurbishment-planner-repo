@@ -81,16 +81,19 @@ def default_setup(project: dict, original: Scenario, revision: str) -> Scenario:
     bounds = report["domain"]["boundsMm"]
     if not bounds:
         raise ValueError("The measured air volume has no usable bounds.")
-    # A small background grid with local surface/vent refinement. Defaults do
-    # not add an all-domain refinement box; regions are an explicit user choice.
+    # Keep coplanar wall/vent patches at the same resolution. Refinement jumps
+    # at a vent perimeter can distort an otherwise simple room during snapping.
+    # Resolve a starter vent with at least four cells without a refinement box.
     volume_mm3 = max(1, report["domain"]["volumeM3"] * 1e9)
-    base = max(25, min(size / 2, ceil((volume_mm3 / 2500) ** (1 / 3) / 5) * 5))
+    base = max(25, min(size / 4, ceil((volume_mm3 / 2500) ** (1 / 3) / 5) * 5))
     mesh = scenario.mesh
     mesh.preset = "Draft"
     mesh.baseCellMm, mesh.minCellMm, mesh.maxCellMm = base, base / 4, base * 2
+    mesh.originMm = tuple(bounds[0])
     mesh.wallCellMm = mesh.jetCellMm = mesh.objectCellMm = mesh.wakeCellMm = base
-    mesh.ventCellMm = mesh.openingCellMm = base / 2
-    mesh.snapToleranceMm = min(50, base / 2)
+    mesh.ventCellMm = mesh.openingCellMm = base
+    mesh.snapToleranceMm = base / 2  # Native snapping tolerance = 2 local edge lengths.
+    mesh.snapIterations = 30
     mesh.targetCells, mesh.maxCells = 30000, 500000
     mesh.refinements = []
     # Revalidate assignment types and the SAME geometry path used by Play.

@@ -613,12 +613,12 @@
 .cfx-view-tools {
   position: absolute;
   z-index: 10;
-  top: 12px;
-  right: 12px;
+  top: 16px;
+  right: 16px;
   display: grid;
   gap: var(--density-field-gap);
   justify-items: end;
-  width: min(410px, calc(100% - 24px));
+  width: min(410px, calc(100% - 32px));
   pointer-events: none;
 }
 .cfx-view-selector {
@@ -628,7 +628,7 @@
   gap: 7px;
   max-width: 100%;
   pointer-events: auto;
-  padding: 6px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--panel);
@@ -1122,6 +1122,10 @@ body .cfx-workspace .cfx-study-phases > button[data-state] {
   height: 100%;
   background: var(--focus-ring);
 }
+.cfx-job-progress.failed { background: var(--fail-soft); border-color: var(--fail); }
+.cfx-job-progress.failed > .cfx-progress-fill { display: none; }
+.cfx-progress-details { display: inline-block; margin-inline-start: 8px; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.cfx-progress-details:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .cfx-job-detail,
 .cfx-study-status > p {
   grid-column: 1 / -1;
@@ -1245,9 +1249,9 @@ body .cfx-workspace .cfx-study-phases > button[data-state] {
 }
 @media (max-width: 700px) {
   .cfx-view-tools {
-    top: 8px;
-    right: 8px;
-    width: min(410px, calc(100% - 16px));
+    top: 12px;
+    right: 12px;
+    width: min(410px, calc(100% - 24px));
   }
   .cfx-view-selector {
     gap: 4px;

@@ -212,7 +212,7 @@ export function ClimoptixStudies({ project, scenarios, scenario, showArchived, o
                     }}>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
                   </CFDRowMenu>
                   {(job || entry?.submitting || entry?.dispatched) && <div className="cfx-study-status">
-                    <CFDJobProgress job={job} name={s.name} operation={entry?.operation} pending={entry?.submitting || entry?.dispatched ? phase : undefined} />
+                    <CFDJobProgress job={job} name={s.name} operation={entry?.operation} pending={entry?.submitting || entry?.dispatched ? phase : undefined} onDetails={() => onOpenMonitor(s.id)} />
                   </div>}
                 </article>;
               }}
