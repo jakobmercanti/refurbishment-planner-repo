@@ -1,6 +1,8 @@
 """Regression cases for native mesh acceptance, including the supplied failure."""
 
+from io import BytesIO
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -63,3 +65,46 @@ def test_extended_check_rejects_mixed_unknown_truncated_or_inconsistent_reports(
 def test_extended_success_stays_distinct_from_a_shape_warning():
     diagnostics = extended_mesh_diagnostics(STRICT_REPORT, 15526)
     assert diagnostics == {"extendedCheck": "passed", "concaveCells": 0, "warnings": []}
+
+
+@pytest.mark.parametrize("levels", ["", "    0 100\n", "    0 0\n    1 80\n", "    0 100\n    1 0\n"])
+def test_startup_rejects_an_ignored_or_uniform_refinement(tmp_path, monkeypatch, levels):
+    from backend.app import openfoam_smoke
+
+    def execute(root, request, *args):
+        assert request.operation == "mesh"
+        root.mkdir(parents=True)
+        (root / "solver.log").write_text("Cells per refinement level:\n" + levels)
+        return {"accepted": True, "mesh": {}}
+
+    monkeypatch.setattr(openfoam_smoke, "execute", execute)
+    with pytest.raises(ValueError, match="expected checked coarse and fine cells"):
+        openfoam_smoke.acceptance(tmp_path / "acceptance")
+    assert not (tmp_path / "acceptance/runtime-profile.json").exists()
+
+
+def test_native_and_downloaded_refinement_settings_roundtrip_consistently(tmp_path):
+    foamlib = pytest.importorskip("foamlib")
+    from backend.app.climoptix_foamlib import settings_package
+    from backend.app.openfoam_case import compile_case, validate_submission
+    from backend.app.openfoam_smoke import fixture
+
+    request = fixture(local_refinement=True)
+    report = validate_submission(request)
+    compile_case(tmp_path, request, report)
+    native = foamlib.FoamFile.loads((tmp_path / "system/snappyHexMeshDict").read_bytes())
+    quality = foamlib.FoamFile.loads((tmp_path / "system/meshQualityDict").read_bytes())
+    with ZipFile(BytesIO(settings_package(request.scenario, report))) as archive:
+        exported = foamlib.FoamFile.loads(archive.read("settings/system/snappyHexMeshDict"))
+    for key in ("nSmoothPatch", "nSmoothInternal", "tolerance", "nSolveIter", "nRelaxIter",
+                "nFeatureSnapIter", "implicitFeatureSnap", "explicitFeatureSnap", "multiRegionFeatureSnap"):
+        assert native["snapControls"][key] == exported["snapControls"][key]
+    assert native["snapControls"]["nSmoothInternal"] == 3
+    assert native["snapControls"]["nSolveIter"] == 30
+    for key in ("maxNonOrtho", "maxBoundarySkewness", "maxInternalSkewness", "minVol", "minTetQuality",
+                "minDeterminant", "minFaceWeight", "minVolRatio"):
+        assert native["meshQualityControls"][key] == quality[key] == exported["meshQualityControls"][key]
+    assert list(native["geometry"]["refine_0"]["min"]) == pytest.approx([.8, .3, .3])
+    assert list(exported["geometry"]["refinement_001"]["min"]) == pytest.approx([.8, .3, .3])
+    assert native["castellatedMeshControls"]["refinementRegions"]["refine_0"]["levels"][0][1] == 1
+    assert exported["castellatedMeshControls"]["refinementRegions"]["refinement_001"]["levels"][0][1] == 1

@@ -23,7 +23,10 @@ def complete(store, owner, *, phase="Completed", operation="run"):
 def test_public_health_identifies_release_and_limits_without_exposing_account_usage(tmp_path):
     app = create_app(tmp_path, start_runner=False)
     with TestClient(app) as client:
-        health = client.get("/health").json()
+        response = client.get("/health")
+        assert response.status_code == 503
+        health = response.json()
+        assert health["meshCheckPolicy"] == "native-quality-v2"
         assert health["release"] == "climoptix-public-free-1"
         assert health["access"] == "verified-accounts"
         assert health["executionReady"] is False and health["validatedProcessors"] == 0
@@ -34,7 +37,10 @@ def test_public_health_identifies_release_and_limits_without_exposing_account_us
         assert "simulationQuota" not in health and "namespace" not in health
         assert client.get("/climoptix/worker/capabilities").status_code == 401
         app.state.worker.update(ready=True, processors=1)
+        assert client.get("/health").status_code == 200
         assert client.get("/health").json()["validatedProcessors"] == 1
+        app.state.worker.update(ready=False, reason="Native acceptance failed")
+        assert client.get("/health").status_code == 503
 
 
 def test_five_completed_runs_reject_new_run_and_mesh_but_allow_idempotent_retry(tmp_path):
@@ -195,6 +201,10 @@ def test_parallel_profile_is_advertised_only_after_all_models_pass(tmp_path, mon
     calls = []
 
     def execute(root, request, *args):
+        if request.operation == "mesh":
+            root.mkdir(parents=True)
+            (root / "solver.log").write_text("Cells per refinement level:\n    0 100\n    1 80\n")
+            return {"accepted": True, "mesh": {}}
         calls.append((request.scenario.resources.cpu, request.scenario.physics.turbulence))
         if request.scenario.resources.cpu == 2 and failure == "exception":
             raise RuntimeError("Native MPI cannot start")

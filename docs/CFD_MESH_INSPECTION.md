@@ -134,3 +134,31 @@ tests or native jobs. The separate CLI-uploaded
 worker requires deployment; a Git push alone does not update it. Its mandatory
 startup acceptance fixtures also execute native solves, so deployment must respect
 the user's current test-execution constraint.
+
+### November 30 follow-up: native regression and release readiness
+
+The second supplied failure log still used the old single command
+`checkMesh -allGeometry -allTopology`, without the new strict configured-quality
+stage. The separate worker had not yet been deployed. Test execution and the
+native deployment checks were subsequently authorized.
+
+Five opt-in native regression tests passed under the installed OpenCFD 2312
+runtime. Four synthetic rooms use the reported non-grid-aligned room bounds,
+200/50/400 mm base/min/max settings and a 500,000-cell budget, covering no box,
+a central box, an offset box and a two-level offset box. They are not a
+reconstruction of the user's full project. All four passed both native checks
+with zero concave cells: 13,776–28,840 cells, maximum non-orthogonality below
+17.264 degrees and maximum skewness below 0.294. The other test runs the actual
+startup acceptance: an internal coarse/fine box plus native solves and measured
+telemetry for laminar, k-epsilon and k-omega SST on one and two processors.
+
+The exported native and downloadable dictionaries are also parsed and compared
+in regression coverage, including snapping, quality thresholds, refinement
+coordinates in metres and levels. Existing sampling tests now specify their
+intended counts rather than depending on a changed UI default. Startup mocks
+retain the required coarse/fine evidence and the existing telemetry/CPU gates.
+
+Worker `/health` now returns HTTP 503 until native acceptance succeeds, and HTTP
+200 only after it passes. Its public `meshCheckPolicy: native-quality-v2` marker
+lets deployment verification distinguish this pipeline from the old worker;
+neither health response exposes user data.

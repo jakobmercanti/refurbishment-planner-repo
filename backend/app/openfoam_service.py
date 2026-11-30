@@ -406,15 +406,16 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
     def health():
         # Public policy only: never expose a user's usage, identity or jobs.
         # A ready old private-preview image must not look like a public release.
-        return {
+        return JSONResponse({
             "status": "ok", "release": "climoptix-public-free-1",
+            "meshCheckPolicy": "native-quality-v2",
             "executionReady": state["ready"], "access": "verified-accounts",
             "validatedProcessors": state["processors"] if state["ready"] else 0,
             "freeTier": {
                 "period": "lifetime", "completedSimulationLimit": FREE_COMPLETED_SIMULATIONS,
                 "maxCells": LIMITS["maxCells"], "maxProcessors": LIMITS["cpu"], "maxMemoryGb": LIMITS["memoryGb"],
             },
-        }
+        }, status_code=200 if state["ready"] else 503)
 
     prefix = "/climoptix/worker"
 

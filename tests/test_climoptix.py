@@ -906,7 +906,8 @@ def test_sampling_plane_settings_are_interior_and_deterministic_in_source_frame(
     from geometry.climoptix_models import PostProcessing
     from geometry.climoptix_workflow import sampling_planes
 
-    post = PostProcessing(x={"enabled": True, "count": 2}, y={"enabled": True, "count": 1})
+    post = PostProcessing(x={"enabled": True, "count": 2}, y={"enabled": True, "count": 1},
+                          z={"enabled": True, "count": 3})
     planes = sampling_planes([[100, 200, 300], [3100, 2200, 4300]], post)
     assert [p["id"] for p in planes] == ["slice_x_001", "slice_x_002", "slice_y_001",
                                        "slice_z_001", "slice_z_002", "slice_z_003"]
@@ -976,6 +977,7 @@ def test_foamlib_settings_zip_roundtrips_levels_cores_run_control_and_sampling(m
     data["mesh"]["refinements"] = [{"id": "zone", "name": "Box; #codeStream", "level": 4,
                                      "centerMm": [1000, 1000, 1000], "sizeMm": [1000, 800, 600]}]
     data["postProcessing"]["x"] = {"enabled": True, "count": 2}
+    data["postProcessing"]["z"] = {"enabled": True, "count": 3}
     s = Scenario.model_validate(data)
     report = prepare(p, s)
     assert report["surface"]["exportable"], report["diagnostics"]

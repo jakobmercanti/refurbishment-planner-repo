@@ -1,0 +1,66 @@
+"""Opt-in native regressions; run with CFD_RUN_NATIVE_TESTS=1 in OpenCFD 2312."""
+
+import os
+import shutil
+import sys
+
+import pytest
+
+from backend.app.climoptix_provider import PreparationOnlyProvider
+from backend.app.openfoam_case import validate_submission
+from backend.app.openfoam_runtime import execute
+from backend.app.openfoam_smoke import acceptance, fixture
+from geometry.climoptix_models import Vent
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("CFD_RUN_NATIVE_TESTS") != "1" or sys.platform != "linux" or not shutil.which("checkMesh"),
+    reason="Requires explicit opt-in and the native Linux OpenCFD 2312 environment.",
+)
+
+
+@pytest.mark.parametrize("level,offset", [(0, 0), (1, 0), (1, 73), (2, 73)])
+def test_room_with_internal_refinement_passes_native_quality(tmp_path, level, offset):
+    request = fixture(local_refinement=True).model_copy(update={"operation": "mesh"})
+    # Non-grid-aligned dimensions from the reported room bounds. These are a
+    # synthetic regression room, not a reconstruction of the user's project.
+    room = request.project["rooms"][0]
+    low, high, depth = -4782.363415, 3423.882723, 5538.822651
+    room["vertices"] = [{"x": x, "y": y} for x, y in ((low, 0), (high, 0), (high, depth), (low, depth))]
+    room["wall_height"]["value"] = 2400
+    mesh = request.scenario.mesh
+    mesh.baseCellMm, mesh.minCellMm, mesh.maxCellMm = 200, 50, 400
+    mesh.maxCells, mesh.targetCells = 500000, 30000
+    for field in ("wallCellMm", "ventCellMm", "jetCellMm", "openingCellMm", "objectCellMm", "wakeCellMm"):
+        setattr(mesh, field, 200)
+    mesh.snapToleranceMm = 100
+    mesh.originMm = (low, 0, 0)
+    region = mesh.refinements[0]
+    region.centerMm = ((low + high) / 2 + offset, depth / 2 + offset, 1200 + offset)
+    region.sizeMm, region.level, region.cellMm = (1600, 1000, 1000), level, 200 / 2**level
+    if level == 0:
+        mesh.refinements = []
+    request.scenario.vents = []
+    provider = PreparationOnlyProvider()
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    walls = [patch for patch in report["patches"] if patch["kind"] == "wall" and abs(patch["normal"][0]) > .9]
+    request.scenario.vents = [
+        Vent(id=f"device-{i}", name=f"Device {i}", role="supply" if p["normal"][0] < 0 else "extract",
+             host={"patchId": p["id"]}, widthMm=800, heightMm=800,
+             control="volumeFlow" if p["normal"][0] < 0 else "pressure",
+             valueSI=.005 if p["normal"][0] < 0 else 0)
+        for i, p in enumerate(walls)
+    ]
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
+    assert result["accepted"] and result["mesh"]["finiteVolumeQualityPassed"]
+    assert result["mesh"]["minVolumeM3"] > 0
+    log = (tmp_path / "case/solver.log").read_text()
+    assert "--- checkMesh -allTopology -meshQuality ---" in log
+    assert "--- checkMesh -allGeometry -allTopology -meshQuality ---" in log
+
+
+def test_runtime_acceptance_requires_native_mesh_solves_and_telemetry(tmp_path):
+    profile = acceptance(tmp_path / "acceptance")
+    assert profile["processors"] in (1, 2)

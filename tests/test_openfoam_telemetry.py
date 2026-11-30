@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.openfoam_case import compile_case
+from backend.app.openfoam_runtime import convergence, flow_balance
 from backend.app.openfoam_service import authenticate, create_app
 from backend.app.openfoam_smoke import fixture
 from backend.app.openfoam_telemetry import telemetry
-from backend.app.openfoam_runtime import convergence, flow_balance
 from backend.app.supabase_rest import VerifiedUser
 
 
@@ -148,9 +148,11 @@ def test_logs_attach_owner_scoped_telemetry_not_another_jobs_files(tmp_path):
 
 def test_native_startup_acceptance_rejects_missing_probe_and_flux_evidence(tmp_path, monkeypatch):
     from backend.app.openfoam_smoke import acceptance
-    monkeypatch.setattr('backend.app.openfoam_smoke.execute', lambda *args: {
-        'accepted': True, 'artifacts': [{'kind': 'vtk'}], 'mesh': {}, 'convergence': {}, 'conservation': {},
-    })
+    def executed(case, *args):
+        native(case, 'solver.log', 'Cells per refinement level:\n    0 100\n    1 80\n')
+        return {'accepted': True, 'artifacts': [{'kind': 'vtk'}], 'mesh': {},
+                'convergence': {}, 'conservation': {}}
+    monkeypatch.setattr('backend.app.openfoam_smoke.execute', executed)
     with pytest.raises(ValueError, match='telemetry acceptance failed'):
         acceptance(tmp_path / 'acceptance')
 
@@ -158,6 +160,7 @@ def test_native_startup_acceptance_rejects_missing_probe_and_flux_evidence(tmp_p
 def test_native_startup_acceptance_records_all_three_models_telemetry(tmp_path, monkeypatch):
     from backend.app.openfoam_smoke import acceptance
     def executed(case, *args):
+        native(case, 'solver.log', 'Cells per refinement level:\n    0 100\n    1 80\n')
         metadata(case, flowPatchNames=['p_a', 'p_b'], probePositionsMm=[[1000, 500, 500]], balanceTolerance=.05)
         native(case, 'postProcessing/flux_p_a/0/surfaceFieldValue.dat', '1 -.005\n')
         native(case, 'postProcessing/flux_p_b/0/surfaceFieldValue.dat', '1 .005\n')
@@ -167,5 +170,7 @@ def test_native_startup_acceptance_records_all_three_models_telemetry(tmp_path, 
     monkeypatch.setattr('backend.app.openfoam_smoke.execute', executed)
     acceptance(tmp_path / 'acceptance')
     results = json.loads((tmp_path / 'acceptance/acceptance.json').read_text())
-    assert {result['turbulence'] for result in results} == {'laminar', 'kEpsilon', 'kOmegaSST'}
-    assert all(result['telemetry']['probes'][0]['samples'][0]['velocityMS'] == [.01, 0, 0] for result in results)
+    assert results[0]['fixture'] == 'central-refinement'
+    solves = results[1:]
+    assert {result['turbulence'] for result in solves} == {'laminar', 'kEpsilon', 'kOmegaSST'}
+    assert all(result['telemetry']['probes'][0]['samples'][0]['velocityMS'] == [.01, 0, 0] for result in solves)
