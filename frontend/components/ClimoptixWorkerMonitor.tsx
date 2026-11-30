@@ -57,6 +57,7 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
   }, [adapter, id, studyId, clientRevision]);
   const phase = job.phase;
   const failed = phase === "Failed";
+  const meshWarnings = result?.mesh?.warnings ?? [];
   const failureLines = useMemo(() => {
     const check = text.slice(text.lastIndexOf("\n--- checkMesh") + 1).slice(-64000);
     return [...new Set(check.split(/\r?\n/).filter(line => /\*\*\*|FOAM FATAL/.test(line))
@@ -81,7 +82,8 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
       <button disabled={!text} onClick={() => downloadCFD(new Blob([text], {type:"text/plain"}), `${job.id}.log`)}>Download worker log</button>
     </div>
     </details>
-    {(failed||error||logError||resultError||noResult)&&<details ref={diagnostics} id="cfx-worker-diagnostics" tabIndex={-1} open><summary>Job diagnostics</summary>
+    {(failed||meshWarnings.length||error||logError||resultError||noResult)&&<details ref={diagnostics} id="cfx-worker-diagnostics" tabIndex={-1} open><summary>Job diagnostics</summary>
+    {!!meshWarnings.length && <><p>Mesh quality notes</p><ul>{meshWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul></>}
     {failed && <>
       <p className="cfx-error">{job.message || "The worker could not finish this simulation."}</p>
       {older && <p>This failure belongs to the submitted setup. Current settings may differ.</p>}
@@ -99,6 +101,6 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
       state={{file:null, samples:log.samples, truncated:log.truncated, reading:false, error:""}} onImport={() => {}} onClear={() => {}} />
     </details><details open><summary>Worker telemetry</summary><CFDWorkerTelemetry data={telemetry} result={result} jobId={job.id}/></details>
     {result && <CFDResultFiles key={job.id} adapter={adapter} job={job} result={result} onVTK={onVTK}/>}
-    <details open={failed}><summary>Bounded native solver log</summary><pre className="cfx-native-log">{text.slice(-64000)}</pre></details>
+    <details open={failed || !!meshWarnings.length}><summary>Bounded native solver log</summary><pre className="cfx-native-log">{text.slice(-64000)}</pre></details>
   </section>;
 }

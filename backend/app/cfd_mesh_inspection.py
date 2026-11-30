@@ -603,6 +603,7 @@ def source_metadata(root: Path, row: sqlite3.Row) -> tuple[dict, VolumeMesh]:
             "studyId": row["study"], "clientRevision": row["revision"], "units": "mm", "cells": mesh.cells,
             "faces": len(mesh.owner), "points": len(mesh.points), "boundsMm": mesh.bounds.tolist(),
             "patches": mesh.patches, "regions": ["defaultRegion"], "expiresAt": row["expires"],
+            "qualityWarnings": proof["mesh"].get("warnings", []),
             "representation": "Final polyMesh boundary faces and volume-cell intersections"}, mesh
 
 

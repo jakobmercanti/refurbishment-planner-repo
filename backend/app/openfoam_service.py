@@ -328,14 +328,17 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
                     )
                     if store.cancelled(job_id) or stop.is_set():
                         raise JobCancelled("Cancelled before final acceptance.")
+                    message = (
+                        "Checked mesh completed." if submission.operation == "mesh"
+                        else "Solve converged and conservation checks passed." if result["accepted"]
+                        else "Solver finished but convergence/conservation checks failed. Inspect diagnostics."
+                    )
+                    if result["accepted"] and result.get("mesh", {}).get("warnings"):
+                        message += " Mesh shape warnings are available in Monitor."
                     store.update(
                         job_id,
                         "Completed" if result["accepted"] else "Failed",
-                        "Checked mesh completed."
-                        if submission.operation == "mesh"
-                        else "Solve converged and conservation checks passed."
-                        if result["accepted"]
-                        else "Solver finished but convergence/conservation checks failed. Inspect diagnostics.",
+                        message,
                     )
                 except JobCancelled as error:
                     store.update(job_id, "Cancelled", str(error))

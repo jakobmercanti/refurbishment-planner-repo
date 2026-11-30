@@ -6,6 +6,7 @@ No authentication bypass or HTTP route is exposed for this administrator fixture
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from backend.app.openfoam_telemetry import telemetry
 from geometry.climoptix_models import Scenario, Vent
 
 
-def fixture(cpu: int = 1, turbulence: str = "laminar") -> Submission:
+def fixture(cpu: int = 1, turbulence: str = "laminar", *, local_refinement: bool = False) -> Submission:
     now = datetime.now(UTC).isoformat()
 
     def measured(value):
@@ -66,13 +67,14 @@ def fixture(cpu: int = 1, turbulence: str = "laminar") -> Submission:
             "ventCellMm": 50,
             "jetCellMm": 100,
             "snapToleranceMm": 50,
+            "snapIterations": 30,
             "refinements": [
                 {
-                    "id": "uniform-acceptance",
-                    "name": "Uniform acceptance mesh",
+                    "id": "central-acceptance" if local_refinement else "uniform-acceptance",
+                    "name": "Central refinement box" if local_refinement else "Uniform acceptance mesh",
                     "shape": "box",
                     "centerMm": [1000, 500, 500],
-                    "sizeMm": [3000, 2000, 2000],
+                    "sizeMm": [400, 400, 400] if local_refinement else [3000, 2000, 2000],
                     "cellMm": 50,
                     "level": 1,
                 }
@@ -125,6 +127,22 @@ def acceptance(root: Path, cancelled=lambda: False):
         shutil.rmtree(root)
     root.mkdir(parents=True)
     results = []
+    # An internal box must produce a real coarse/fine transition, rather than
+    # silently ignoring the user's region or only validating a uniform mesh.
+    request = fixture(local_refinement=True).model_copy(update={"operation": "mesh"})
+    case = root / "central-refinement"
+    result = execute(
+        case, request, validate_submission(request),
+        lambda phase, message: print(f"acceptance central refinement: {phase}: {message}", flush=True),
+        cancelled,
+    )
+    log = (case / "solver.log").read_text(errors="replace")
+    tables = re.findall(r"(?m)^[ \t]*Cells per refinement level:[ \t]*\r?\n"
+                        r"((?:[ \t]*\d+[ \t]+\d+[ \t]*\r?\n)+)", log)
+    counts = dict(re.findall(r"(?m)^\s*(\d+)\s+(\d+)\s*$", tables[-1])) if tables else {}
+    if not result["accepted"] or int(counts.get("0", 0)) <= 0 or int(counts.get("1", 0)) <= 0:
+        raise ValueError("Native central refinement acceptance failed: expected checked coarse and fine cells.")
+    results.append({"operation": "mesh", "fixture": "central-refinement", "mesh": result["mesh"]})
     parallel_unavailable = False
     # Two-processor execution must pass the actual deployed runtime too, not
     # merely a local compile or a serial substitute for a parallel request.

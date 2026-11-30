@@ -9,6 +9,7 @@ import json
 from typing import Any
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from backend.app.openfoam_mesh_settings import mesh_quality_controls, snap_controls
 from geometry.climoptix_models import Scenario
 from geometry.climoptix_workflow import refinement_cell_mm, refinement_level, sampling_planes
 from geometry.thermal_models import ThermalPackage
@@ -127,12 +128,8 @@ def settings_package(scenario: Scenario, report: dict[str, Any], *, thermal: The
                 "resolveFeatureAngle": mesh.featureAngleDeg,
                 "refinementRegions": regions,
             },
-            "snapControls": {"nSolveIter": mesh.snapIterations},
-            "meshQualityControls": {
-                "maxNonOrtho": mesh.maxNonOrthogonality,
-                "maxInternalSkewness": mesh.maxSkewness,
-                "minVol": mesh.minVolumeM3,
-            },
+            "snapControls": snap_controls(mesh),
+            "meshQualityControls": mesh_quality_controls(mesh),
         },
         "controlDict": controls,
         "decomposeParDict": {"numberOfSubdomains": scenario.resources.cpu, "method": "scotch"},

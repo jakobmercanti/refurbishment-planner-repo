@@ -10,6 +10,7 @@ export const meshMetadataSchema = z.object({
   boundsMm: z.tuple([vector, vector]).refine(([min, max]) => min.every((value, index) => value < max[index]), "Invalid mesh bounds."),
   patches: z.array(z.object({name: z.string().max(200), faces: z.int().nonnegative(), startFace: z.int().nonnegative()})).max(10000),
   regions: z.array(z.string().max(200)).max(100), expiresAt: z.number().finite(), representation: z.string().max(200),
+  qualityWarnings: z.array(z.string().max(500)).max(8).optional(),
 });
 export type MeshMetadata = z.infer<typeof meshMetadataSchema>;
 export type MeshAxis = "X" | "Y" | "Z";

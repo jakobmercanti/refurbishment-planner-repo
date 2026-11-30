@@ -7,8 +7,9 @@ import { WindowHelpButton } from "./WindowHelpButton";
 import type { MeshAxis, MeshDisplay } from "@/lib/cfdMeshInspection";
 import { meshSectionContains } from "@/lib/cfdMeshInspection";
 
-export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup}: {
+export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup, onOpenDiagnostics}: {
   inspection: ReturnType<typeof useCFDMeshInspection>; onOpenMeshSetup: () => void;
+  onOpenDiagnostics?: () => void;
 }) {
   const fraction = useSyncExternalStore(state.position.subscribeInput, state.position.getSnapshot, state.position.getSnapshot);
   const local = useSyncExternalStore(state.live.subscribe, state.live.getSnapshot, state.live.getSnapshot);
@@ -27,6 +28,10 @@ export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup}: {
       {heading: "Temporary view", text: "Inspect mesh temporarily isolates the mesh in the existing 3D view. Orbit, pan and zoom remain available. Exit inspection, Escape or leaving this tab restores the previous camera and scene. Display controls never change project or simulation inputs."},
     ]} /></summary>
       <p id="cfx-mesh-status" className={inspection.error ? "cfx-error" : "cfx-caption"} role={inspection.error ? "alert" : "status"}>{inspection.status}</p>
+      {!!mesh?.qualityWarnings?.length && <div className="cfx-notice" role="status">
+        {mesh.qualityWarnings.map(warning => <p key={warning}>{warning}</p>)}
+        {onOpenDiagnostics && <button type="button" onClick={onOpenDiagnostics}>View quality details</button>}
+      </div>}
       {inspection.inspecting && inspection.historical && <p className="cfx-caption">Submitted mesh · earlier setup</p>}
       <div className="cfx-equal-actions">
         {inspection.error ? <button type="button" onClick={inspection.retry}>Retry mesh</button> :

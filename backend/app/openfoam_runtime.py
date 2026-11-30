@@ -125,6 +125,33 @@ def mesh_metrics(text: str, boundary: str, expected: set[str], scenario: Any) ->
     return metrics
 
 
+def extended_mesh_diagnostics(text: str, cells: int) -> dict[str, Any]:
+    """Only isolated face-plane concavity is advisory after strict FV checks.
+
+    checkMesh -allGeometry includes non finite-volume shape diagnostics. This
+    function is NOT an acceptance gate by itself: execute first requires native
+    -allTopology -meshQuality success, all measured limits and every patch.
+    Unknown, incomplete, mixed or additional extended failures stay blocking.
+    """
+    text = text.rsplit("\n--- checkMesh", 1)[-1]
+    summaries = re.findall(r"(?m)^\s*(Mesh OK\.|Failed \d+ mesh checks\.)\s*$", text)
+    reported_cells = re.findall(r"(?m)^\s*cells:\s+(\d+)\s*$", text)
+    if (not re.search(r"(?m)^End\s*$", text) or "FOAM FATAL" in text
+        or reported_cells != [str(cells)] or len(summaries) != 1):
+        raise ValueError("Extended mesh check is incomplete or inconsistent. Inspect the native log.")
+    findings = [line.strip() for line in text.splitlines() if line.lstrip().startswith("***")]
+    if summaries == ["Mesh OK."] and not findings:
+        return {"extendedCheck": "passed", "concaveCells": 0, "warnings": []}
+    concavity = re.fullmatch(r"\*\*\*Concave cells \(using face planes\) found, number of cells:\s*(\d+)",
+                             findings[0]) if len(findings) == 1 else None
+    if summaries != ["Failed 1 mesh checks."] or not concavity or not 0 < int(concavity[1]) <= cells:
+        raise ValueError(mesh_failure_message(text))
+    count = int(concavity[1])
+    return {"extendedCheck": "concavityWarning", "concaveCells": count,
+            "warnings": [f"Extended face-plane check flagged {count} concave cells. "
+                         "Native topology and configured solver-quality checks passed. Review the mesh before interpreting results."]}
+
+
 def convergence(text: str, target: float, turbulent: str) -> dict[str, Any]:
     # Inspect INITIAL residuals of the final outer iteration, not the reduced
     # residual of a single linear equation solve or an earlier converged time.
@@ -243,6 +270,8 @@ def execute(
                     if size > max_bytes:
                         raise ValueError("Job exceeded its persistent storage limit.")
                     time.sleep(0.25)
+                if log.stat().st_size > MAX_LOG:
+                    raise ValueError("Solver log exceeded its 8 MB bound.")
                 if process.returncode:
                     if args[0] == "checkMesh":
                         raise ValueError(mesh_failure_message(log.read_text(errors="replace")))
@@ -257,7 +286,6 @@ def execute(
 
     from backend.app.openfoam_progress import write_phase_progress
     mesh_path = root / "constant/polyMesh"
-    mesh_steps = 5 if request.operation == "mesh" else 4
     if checked_case is not None:
         checked = json.loads((checked_case / "result.json").read_text(encoding="utf-8"))
         if (checked.get("accepted") and checked.get("patches") == manifest["patches"]
@@ -267,18 +295,22 @@ def execute(
             shutil.copytree(checked_case / "constant/polyMesh", mesh_path)
             manifest["mesh"] = checked["mesh"]
     if "mesh" not in manifest:
-        commands = (["blockMesh"], ["surfaceFeatureExtract"], ["snappyHexMesh", "-overwrite"],
-                    ["checkMesh", "-allGeometry", "-allTopology"])
+        commands = (["blockMesh"], ["surfaceFeatureExtract"], ["snappyHexMesh", "-overwrite"])
         for completed, args in enumerate(commands):
-            write_phase_progress(root, "Meshing", completed, mesh_steps)
+            write_phase_progress(root, "Meshing", completed, 5)
             command(args, "Meshing")
-            write_phase_progress(root, "Meshing", completed + 1, mesh_steps)
-        manifest["mesh"] = mesh_metrics(
-            log.read_text(errors="replace"),
-            (mesh_path / "boundary").read_text(),
-            set(manifest["patches"].values()),
-            request.scenario,
-        )
+            write_phase_progress(root, "Meshing", completed + 1, 5)
+    # Recheck reused meshes too. An old result or an advisory shape finding is
+    # never proof that today's topology and configured quality limits passed.
+    command(["checkMesh", "-allTopology", "-meshQuality"], "MeshCheck")
+    mesh = mesh_metrics(log.read_text(errors="replace"), (mesh_path / "boundary").read_text(),
+                        set(manifest["patches"].values()), request.scenario)
+    write_phase_progress(root, "MeshCheck", 1, 2)
+    command(["checkMesh", "-allGeometry", "-allTopology", "-meshQuality"], "MeshCheck")
+    mesh.update(extended_mesh_diagnostics(log.read_text(errors="replace"), mesh["cells"]))
+    mesh["finiteVolumeQualityPassed"] = True
+    manifest["mesh"] = mesh
+    write_phase_progress(root, "MeshCheck", 2, 2)
     try:
         retain_mesh(root, manifest)
     except (ValueError, OSError) as error:

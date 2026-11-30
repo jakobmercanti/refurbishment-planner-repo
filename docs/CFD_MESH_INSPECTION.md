@@ -97,3 +97,40 @@ Local Windows/Python timings, without network latency:
 Detailed source input is limited to 192 MiB, 500,000 cells, 4,000,000 faces and 2,000,000 points. Binary geometry responses are limited to 48 MiB, 1,000,000 triangles and 2,000,000 edges. Oversized detailed boundaries offer section inspection instead of silently decimating.
 
 Supported: native ASCII single-fluid/default-region polyMesh, arbitrary polygonal faces, tetrahedral/polyhedral cells, disconnected fluid parts, concave sections and holes. Warped faces use a consistent piecewise-linear triangulation through source vertices. Self-intersecting/degenerate faces are unsupported. Binary/compressed polyMesh needs ASCII conversion; a VTK result plane is never accepted as proof of a volume mesh. There is no new mesh importer or multi-material/conjugate region loader. Transparency uses standard approximate WebGL depth sorting. Connectivity is reparsed after a worker restart; no permanent duplicate of the volume mesh is created for inspection.
+
+## Native mesh checks and refinement interfaces
+
+The November 30 supplied log contained 15,526 cells and one extended finding:
+50 concave cells under the face-plane check. Topology, positive volumes, face
+pyramids/tets, non-orthogonality, skewness and the other reported checks passed.
+An extended shape finding alone was previously treated as a failed mesh.
+
+Native acceptance now requires `checkMesh -allTopology -meshQuality` to report
+success against the generated `system/meshQualityDict`, followed by all measured
+study limits and exact expected patch coverage. Reused meshes undergo these
+checks again. `checkMesh -allGeometry -allTopology -meshQuality` then retains the
+extended diagnostics. Only a complete report containing exactly one failure,
+exactly the named face-plane concavity finding, and a matching cell count may
+be advisory. Mixed findings, unknown findings, invalid counts, truncated reports,
+nonzero utility exits and every strict quality failure remain blocking.
+
+The result/proof retains the concave-cell count, extended-check outcome and
+warning text. Mesh inspection and Monitor display these warnings; they are not
+silently discarded. Solver convergence and conservation gates are unchanged.
+This policy does not certify mesh independence or the accuracy of a solution.
+
+Native cases and downloadable settings share the same snapping/quality control
+builders, including internal refinement-interface smoothing. The original
+snapping, non-orthogonality, skewness, volume and other quality thresholds are
+retained. The upstream distinction between extended and solver quality checks
+is documented in the [OpenFOAM checkMesh reference](https://api.openfoam.com/2306/checkMesh_8C.html).
+
+Regression cases cover isolated concavity, failed strict metrics, missing
+patches, additional/unknown failures, mismatched counts and incomplete reports.
+The mandatory startup acceptance also includes a mesh-only central refinement
+box and verifies native coarse and fine cell counts, so an ignored region cannot
+pass as a successful reproduction. These checks were added without executing
+tests or native jobs. The separate CLI-uploaded
+worker requires deployment; a Git push alone does not update it. Its mandatory
+startup acceptance fixtures also execute native solves, so deployment must respect
+the user's current test-execution constraint.

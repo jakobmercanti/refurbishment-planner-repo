@@ -20,6 +20,7 @@ from shapely.geometry import Point
 
 from backend.app.climoptix_api import PreparationRequest, prepare
 from backend.app.climoptix_provider import PreparationOnlyProvider
+from backend.app.openfoam_mesh_settings import mesh_quality_controls, snap_controls
 from geometry.climoptix_models import MAX_SAMPLING_PLANES, Contract, Id, MeshRecipe, Scenario
 from geometry.climoptix_workflow import sampling_planes
 
@@ -221,7 +222,7 @@ def interior_point(report: dict[str, Any], request: Submission) -> list[float]:
 
 
 def background_grid(bounds_mm: Sequence[Sequence[float]], mesh: MeshRecipe) -> tuple[list[list[float]], list[int]]:
-    """Fit the checked domain’s bounds in grid coordinates, with two cells of padding per side."""
+    """Fit the checked domain bounds in grid coordinates, with two cells of padding per side."""
     origin = mesh.originMm
     angles = (*(mesh.alignmentXYDeg or (0, 0)), mesh.alignmentDeg)
     rotations = [(math.cos(math.radians(angle)), math.sin(math.radians(angle))) for angle in angles]
@@ -237,7 +238,7 @@ def background_grid(bounds_mm: Sequence[Sequence[float]], mesh: MeshRecipe) -> t
         return result
 
     corners = [rotate([coord - origin[i] for i, coord in enumerate(point)], inverse=True)
-               for point in product(*zip(*bounds_mm))]
+               for point in product(*zip(*bounds_mm, strict=True))]
     base = mesh.baseCellMm
 
     def cell_index(value: float) -> float:
@@ -245,8 +246,8 @@ def background_grid(bounds_mm: Sequence[Sequence[float]], mesh: MeshRecipe) -> t
         nearest = round(index)
         return nearest if abs(nearest - index) < 1e-9 else index
 
-    low = [math.floor(cell_index(min(axis))) - 2 for axis in zip(*corners)]
-    high = [math.ceil(cell_index(max(axis))) + 2 for axis in zip(*corners)]
+    low = [math.floor(cell_index(min(axis))) - 2 for axis in zip(*corners, strict=True)]
+    high = [math.ceil(cell_index(max(axis))) + 2 for axis in zip(*corners, strict=True)]
     counts = [b - a for a, b in zip(low, high, strict=True)]
     local = ([x * base, y * base, z * base] for z in (low[2], high[2])
              for y in (low[1], high[1]) for x in (low[0], high[0]))
@@ -283,7 +284,7 @@ def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dic
             out.write(f"endsolid {names[pid]}\n")
     base = mesh.baseCellMm
     verts, counts = background_grid(report["domain"]["boundsMm"], mesh)
-    mesh_extent = max(max(axis) - min(axis) for axis in zip(*verts))
+    mesh_extent = max(max(axis) - min(axis) for axis in zip(*verts, strict=True))
     if math.prod(counts) > mesh.maxCells:
         raise ValueError("Background grid alone exceeds the cell budget. Increase the base cell size.")
     write_dictionary(
@@ -379,12 +380,9 @@ def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dic
         flow = patch["boundary"]["flow"]["type"]
         kind = "symmetryPlane" if flow == "symmetry" else "wall" if flow == "noSlip" else "patch"
         surf_regions.append(f"{names[pid]} {{level ({lev} {lev}); patchInfo {{type {kind};}}}}")
-    quality = (
-        f"maxNonOrtho {number(mesh.maxNonOrthogonality)}; maxBoundarySkewness {number(mesh.maxSkewness)}; "
-        f"maxInternalSkewness {number(mesh.maxSkewness)}; maxConcave 80; minVol {number(mesh.minVolumeM3)}; "
-        "minTetQuality 1e-15; minArea -1; minTwist 0.02; minDeterminant 0.001; minFaceWeight 0.02; "
-        "minVolRatio 0.01; minTriangleTwist -1; nSmoothScale 4; errorReduction 0.75;"
-    )
+    quality = " ".join(f"{key} {number(value)};" for key, value in mesh_quality_controls(mesh).items())
+    snapping = " ".join(f"{key} {str(value).lower() if isinstance(value, bool) else number(value)};"
+                        for key, value in snap_controls(mesh).items())
     write_dictionary(root, "system/meshQualityDict", quality)
     write_dictionary(
         root,
@@ -402,9 +400,7 @@ def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dic
         f"refinementSurfaces {{building {{level (0 0); regions {{{' '.join(surf_regions)}}}}}}} "
         f"resolveFeatureAngle {number(mesh.featureAngleDeg)}; refinementRegions {{{local_regions}}} "
         f"locationInMesh {vector(interior_point(report, request), 0.001)}; allowFreeStandingZoneFaces true;}}\n"
-        f"snapControls {{nSmoothPatch 3; tolerance {number(mesh.snapToleranceMm / mesh.minCellMm)}; "
-        f"nSolveIter {mesh.snapIterations}; nRelaxIter 5; nFeatureSnapIter 10; "
-        "implicitFeatureSnap false; explicitFeatureSnap true; multiRegionFeatureSnap true;}\n"
+        f"snapControls {{{snapping}}}\n"
         "addLayersControls {relativeSizes true; layers {}; expansionRatio 1.2; finalLayerThickness 0.3; "
         "minThickness 0.1; nGrow 0; featureAngle 60; nRelaxIter 5; nSmoothSurfaceNormals 1; nSmoothNormals 3; "
         "nSmoothThickness 10; maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio 0.3; minMedialAxisAngle 90; "
