@@ -10,7 +10,7 @@ import { meshSectionContains } from "@/lib/cfdMeshInspection";
 export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup}: {
   inspection: ReturnType<typeof useCFDMeshInspection>; onOpenMeshSetup: () => void;
 }) {
-  const fraction = useSyncExternalStore(state.position.subscribe, state.position.getSnapshot, state.position.getSnapshot);
+  const fraction = useSyncExternalStore(state.position.subscribeInput, state.position.getSnapshot, state.position.getSnapshot);
   const local = useSyncExternalStore(state.live.subscribe, state.live.getSnapshot, state.live.getSnapshot);
   const geometry = state.sectioning && local?.meshId === state.metadata?.meshId && local?.axis === state.axis ? local : state.geometry;
   const coordinateMm = state.min + (state.max - state.min) * fraction;
@@ -36,9 +36,7 @@ export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup}: {
         {mesh ? <button type="button" disabled={!inspection.inspecting} onClick={inspection.fit}>Fit view</button> :
           <button type="button" onClick={onOpenMeshSetup}>Mesh setup</button>}
       </div>
-      {inspection.loading && <p className="cfx-caption" role="status">{inspection.geometry?.axis
-        ? `Showing ${inspection.geometry.axis} = ${metres(inspection.displayedCoordinate)} m · updating…`
-        : inspection.sectioning ? "Updating section…" : "Loading mesh…"}</p>}
+      {inspection.loading && <p className="cfx-caption" role="status">{inspection.sectioning ? "Updating section…" : "Loading mesh…"}</p>}
       {!inspection.loading && inspection.inspecting && inspection.geometry?.axis && <p className="cfx-caption" role="status">{inspection.geometry.sectionCells
         ? inspection.geometry.sectionCells.toLocaleString() + " intersected cells" : "Empty section"}</p>}
     </details>
@@ -60,7 +58,7 @@ export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup}: {
     <details open><summary>Section<WindowHelpButton section title="Mesh section" steps={[
       {heading: "Section", text: "Show a genuine cut through the volume cells, including their internal partitions. X, Y and Z are the solver's global axes; the selected axis is perpendicular to the section. Keep rear mesh retains the boundary behind the cut, away from the current camera when the axis is selected. Only its clipping plane moves; the boundary is loaded once."},
       {heading: "Position and movement", text: "Position is in metres in solver coordinates. The slider, numeric entry and previous/next buttons stay synchronized within the mesh bounds. Steps move by one percent of the selected axis span. Center section uses its midpoint; Reset section restores Z and its midpoint. Section movement preserves the camera."},
-      {heading: "Smooth movement", text: "The checked topology is prepared once for local section calculation. Movement is coalesced to about 30 updates a second, with only the newest position queued. Coincident or unusually complex cuts use the exact server cutter. The rear boundary clips immediately while a cut is pending. Switching axis or mesh never reuses another axis or revision."},
+      {heading: "Smooth movement", text: "The slider and position entry update immediately. The checked topology is prepared once for local section calculation. Rendering and cutting are coalesced to about 30 updates a second, with only the newest position queued. Coincident or unusually complex cuts use the exact server cutter. While a cut is pending, the last complete section and rear clipping plane stay together at the last displayed position. Before the first section is ready, the rear boundary stays uncut. Switching axis or mesh never reuses another axis or revision."},
       {heading: "Supported topology", text: "Sections use native ASCII single-fluid polyMesh, including polyhedral and concave cells and disconnected fluid parts. Warped faces are triangulated through source vertices. Binary meshes need ASCII conversion. Detailed geometry responses are bounded to 48 MB."},
       {heading: "Current bounds", text: [0, 1, 2].map(index => `${"XYZ"[index]}: ${metres(mesh.boundsMm[0][index])} to ${metres(mesh.boundsMm[1][index])} m`).join("; ")},
     ]}/></summary><fieldset disabled={!inspection.canInspect} className="cfx-mesh-inspection-fields">

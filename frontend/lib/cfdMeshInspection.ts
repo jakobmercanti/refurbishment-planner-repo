@@ -24,12 +24,16 @@ export function createMeshPosition() {
   let fraction = .5;
   let frame = 0, lastPaint = 0;
   const listeners = new Set<() => void>();
+  const inputListeners = new Set<() => void>();
   const notify = (now: number) => {
     if (now - lastPaint < 32) { frame = requestAnimationFrame(notify); return; }
     frame = 0; lastPaint = now; listeners.forEach(listener => listener());
   };
   return {
     getSnapshot: () => fraction,
+    // Controlled inputs must see their new value in the input event itself.
+    // Expensive scene/cutter subscribers keep the coalesced frame channel.
+    subscribeInput: (listener: () => void) => { inputListeners.add(listener); return () => { inputListeners.delete(listener); }; },
     subscribe: (listener: () => void) => { listeners.add(listener); return () => {
       listeners.delete(listener);
       if (!listeners.size && frame) { cancelAnimationFrame(frame); frame = 0; }
@@ -38,6 +42,7 @@ export function createMeshPosition() {
       const next = Math.max(0, Math.min(1, value));
       if (!Number.isFinite(next) || next === fraction) return;
       fraction = next;
+      inputListeners.forEach(listener => listener());
       if (!frame && listeners.size) frame = requestAnimationFrame(notify);
     },
   };

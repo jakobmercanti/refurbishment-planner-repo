@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useThree } from "@react-three/fiber";
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, PerspectiveCamera, Plane, Vector3 } from "three";
 import type { MeshAxis, MeshDisplay, MeshGeometry, MeshInspectionScene } from "@/lib/cfdMeshInspection";
@@ -148,7 +148,7 @@ function MeshGeometryView({geometry, display, opacity, coordinateMm, colours, cl
     </>;
 }
 
-function RearMesh({axis, coordinateMm, ...props}: Omit<Parameters<typeof MeshGeometryView>[0], "clippingPlanes"> & {axis: MeshAxis}) {
+function RearMesh({axis, coordinateMm, clipped, ...props}: Omit<Parameters<typeof MeshGeometryView>[0], "clippingPlanes"> & {axis: MeshAxis; clipped: boolean}) {
   const {get, invalidate} = useThree();
   const planes = useMemo(() => [new Plane()], []);
   const normal = useMemo(() => axis === "X" ? new Vector3(1,0,0) : axis === "Y" ? new Vector3(0,0,-1) : new Vector3(0,1,0), [axis]);
@@ -169,7 +169,7 @@ function RearMesh({axis, coordinateMm, ...props}: Omit<Parameters<typeof MeshGeo
     gl.localClippingEnabled = true; invalidate(2);
     return () => { gl.localClippingEnabled = previous; invalidate(2); };
   }, [get, invalidate]);
-  return <MeshGeometryView {...props} coordinateMm={coordinateMm} clippingPlanes={planes}/>;
+  return <MeshGeometryView {...props} coordinateMm={coordinateMm} clippingPlanes={clipped ? planes : undefined}/>;
 }
 
 export function CFDMeshScene({inspection}: {inspection: MeshInspectionScene}) {
@@ -178,14 +178,23 @@ export function CFDMeshScene({inspection}: {inspection: MeshInspectionScene}) {
   const geometry = section && local?.meshId === inspection.metadata.meshId && local?.axis === section.axis ? local : inspection.geometry;
   const fraction = useSyncExternalStore(inspection.position.subscribe, inspection.position.getSnapshot, inspection.position.getSnapshot);
   const desired = section ? section.min + (section.max - section.min) * fraction : inspection.coordinateMm;
+  const [presented, setPresented] = useState({geometry, coordinateMm: geometry?.coordinateMm ?? desired});
   const coordinateMm = geometry && section && meshSectionContains(geometry, section.axis, desired) ? desired
-    : geometry?.coordinateMm ?? desired;
+    : presented.geometry === geometry ? presented.coordinateMm : geometry?.coordinateMm ?? desired;
+  // Preserve the last interpolated position when leaving its proven interval,
+  // rather than jumping back to the coordinate where that cut was calculated.
+  // Adjusting this renderer-local state before commit keeps cap and clip atomic.
+  if (presented.geometry !== geometry || presented.coordinateMm !== coordinateMm)
+    setPresented({geometry, coordinateMm});
   const theme = useSyncExternalStore(subscribeMeshTheme, meshThemeSnapshot, () => defaultMeshColours);
   const colours = useMemo(() => JSON.parse(theme) as {face: string; edge: string}, [theme]);
   return <group name="cfd-mesh-inspection">
     <MeshCamera metadata={inspection.metadata} fitRequest={inspection.fitRequest}/>
-    {rearGeometry && section && <RearMesh geometry={rearGeometry} axis={section.axis} coordinateMm={desired} display={display} opacity={opacity} colours={colours}/>}
-    {geometry && (!rearGeometry || !section || meshSectionContains(geometry, section.axis, desired)) &&
+    {/* Clip only to the displayed cap, never to a newer requested position.
+        Across a topology event, retain the last complete cut until its
+        replacement arrives. Before the first cap, keep the boundary closed. */}
+    {rearGeometry && section && <RearMesh geometry={rearGeometry} axis={section.axis} coordinateMm={coordinateMm} clipped={!!geometry} display={display} opacity={opacity} colours={colours}/>}
+    {geometry &&
       <MeshGeometryView geometry={geometry} coordinateMm={coordinateMm} display={display} opacity={opacity} colours={colours}/>}
   </group>;
 }
