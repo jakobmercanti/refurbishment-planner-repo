@@ -234,3 +234,26 @@ button before the current Mesh-first workflow; the new focused browser test
 independently verifies full-log download from a partially loaded failed run and
 its historical-model diagnostic link to Physics. Native CFD, current browser-layout/material checks,
 lint, type checking and the production build are separate release evidence.
+
+The additional native regression with offset ports on the Y-normal walls also
+passed, converging in 375 iterations at the same 1e-4 target with relative flow
+imbalance approximately 9.29e-9. It keeps the same stronger floor jet and adds
+orientation/placement coverage without weakening acceptance.
+
+Runtime release `80e3b2d` was published to the existing worker as deployment
+`a8f82b51-c15e-49d8-afee-0c86a8f5d9d4` and to the original API as deployment
+`34d0ee97-a215-4727-9807-30df6adbe5c8`. The cancelled replacement API remains
+untouched. The worker's cloud startup passed the new multiple-inlet solve as
+well as all existing serial/parallel checks; public health reports
+`solverPolicy: steady-bounded-rans-v1`, ready with two validated processors.
+Forty-two additional original-API route/default/deployment tests passed. Live
+stateless API checks verified k-epsilon defaults, valid preparation, settings
+ZIP export, rejection of non-finite input and private/mutation route protection.
+
+The matching planner assets were published as Cloudflare version
+`75b26055-973a-4de9-bc13-d127cd100aca`. Public planner verification returned
+HTTP 200, all 28 current initial asset references, and a JavaScript SHA-256
+identical to the tested local build. This verifies deployment independently of
+Git publication. Existing studies are deliberately not migrated: a previously
+saved laminar jet case can select k-epsilon in Physics and rerun while keeping
+its vents and refinement settings.

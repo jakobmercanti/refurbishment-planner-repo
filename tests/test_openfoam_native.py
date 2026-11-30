@@ -66,13 +66,25 @@ def test_room_with_internal_refinement_passes_native_quality(tmp_path, level, of
     assert "--- checkMesh -allGeometry -allTopology -meshQuality ---" in log
 
 
-def test_stronger_floor_jet_and_two_wall_vents_converge(tmp_path):
+@pytest.mark.parametrize("wall_axis", [0, 1])
+def test_stronger_floor_jet_and_two_wall_vents_converge(tmp_path, wall_axis):
     request = room_fixture()
     request.operation = "run"
     request.scenario.physics.turbulence = "kEpsilon"
     request.scenario.physics.numerics.maxIterations = 2000
     provider = PreparationOnlyProvider()
     report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    if wall_axis == 1:
+        # Also cover offset ports on the other pair of walls, matching the
+        # orientation of the reported wall supply/outlet rather than only X.
+        walls = [p for p in report["patches"] if p["kind"] == "wall" and abs(p["normal"][1]) > .9]
+        request.scenario.vents = [
+            Vent(id=f"wall-{i}", name=f"Wall {i}", role="supply" if p["normal"][1] < 0 else "extract",
+                 host={"patchId": p["id"], "u": .8 if p["normal"][1] < 0 else .35,
+                       "v": .53 if p["normal"][1] < 0 else .62}, widthMm=800, heightMm=800,
+                 control="volumeFlow" if p["normal"][1] < 0 else "pressure", valueSI=.005 if p["normal"][1] < 0 else 0)
+            for i, p in enumerate(walls)
+        ]
     floor = next(p for p in report["patches"] if p["kind"] == "floor")
     request.scenario.vents.append(Vent(id="floor-supply", name="Floor supply", role="supply",
         host={"patchId": floor["id"], "u": .12, "v": .45}, widthMm=300, heightMm=200,

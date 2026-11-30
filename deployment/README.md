@@ -16,6 +16,12 @@ Railway project: 45ec36d9-5b66-437c-a1b3-d85bdfb5a97f
 Environment: e1e7e064-a93e-4c5d-8f96-fa21dcc00e2b
 Service: freefloorplan3d-api (31789d11-d7e6-471c-81bf-665edfb634c2)
 Source: jakobmercanti/refurbishment-planner-repo, master, root Dockerfile.
+The original API is currently CLI-upload deployed; pushing master alone does not
+update it. Prepare a tracked runtime snapshot with `package-api.ps1` without
+`-Deploy`, review it against the original service above, and upload only that
+snapshot to the original service. The historical helper's `-Deploy` guard protects
+a cancelled replacement service and must remain in place. Verify the deployed
+defaults with `check-api.py` before publishing the matching planner assets.
 
 The marketing website has its own repository:
 https://github.com/jakobmercanti/freefloorplan3d-website

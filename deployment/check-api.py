@@ -1,4 +1,4 @@
-"""Stateless replacement-API checks; no login, payment, saved project or CFD job."""
+"""Stateless API checks; no login, payment, saved project or CFD job."""
 from __future__ import annotations
 
 import argparse
@@ -41,6 +41,7 @@ def check_api(base: str) -> dict:
         assert response.status_code == 200, f"Default setup: HTTP {response.status_code}"
         scenario = response.json()
         assert len(scenario["vents"]) == 2 and scenario["resources"]["cpu"] == 1
+        assert scenario["physics"]["turbulence"] == "kEpsilon", "Ventilation defaults must use the validated RANS model"
         body["scenario"] = scenario
         response = client.post("/climoptix/prepare", json=body)
         assert response.status_code == 200, f"Preparation: HTTP {response.status_code}"
@@ -63,6 +64,6 @@ def check_api(base: str) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", help="API origin; use the replacement Railway domain before cutover")
+    parser.add_argument("url", help="Explicitly reviewed API origin to verify")
     args = parser.parse_args()
     print(json.dumps(check_api(args.url), indent=2))
