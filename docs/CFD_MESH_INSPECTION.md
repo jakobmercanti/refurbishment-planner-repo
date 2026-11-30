@@ -162,3 +162,14 @@ Worker `/health` now returns HTTP 503 until native acceptance succeeds, and HTTP
 200 only after it passes. Its public `meshCheckPolicy: native-quality-v2` marker
 lets deployment verification distinguish this pipeline from the old worker;
 neither health response exposes user data.
+
+Release `9154de2` was uploaded to the existing worker as Railway deployment
+`e24a562b-036f-4cc5-94c3-7f3345f2fcf7`. Its pinned cloud runtime passed central
+refinement, all three serial and all three two-processor solver/telemetry
+acceptance cases. The public health endpoint subsequently returned HTTP 200,
+`meshCheckPolicy: native-quality-v2`, `executionReady: true` and
+`validatedProcessors: 2`. The targeted Python regression selection passed
+253 tests; the separate local OpenCFD selection passed five native tests.
+Ruff and whitespace checks passed. The uploaded runtime source hashes matched
+the committed release. Existing failed jobs retain their historical logs;
+rerunning Mesh creates a fresh execution under the deployed policy.
