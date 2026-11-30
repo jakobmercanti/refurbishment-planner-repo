@@ -17,13 +17,20 @@ test("HTTP adapter keeps bearer credentials out of URLs and rejects wrong job/lo
   const id="22222222-2222-4222-8222-222222222222";
   const job={id,studyId:"study",clientRevision:"a".repeat(64),phase:"Running" as const,progress:null,message:""};
   let response:unknown={...job,cursor:0,nextCursor:9,text:"Time = 1\n"};
+  const nativeLog = "x".repeat(1024**2 + 17) + "\nEnd\n";
+  let legacyLogResponse = false;
   t.mock.method(globalThis,"fetch",async(url: string | URL | Request, options?: RequestInit)=>{
     assert.ok(!String(url).includes("opaque-token"));
     assert.equal(new Headers(options?.headers).get("Authorization"),"Bearer opaque-token");
     assert.equal(options?.cache,"no-store");
+    if (String(url).includes("download=true")) return legacyLogResponse ? Response.json({text:nativeLog}) : new Response(nativeLog);
     return Response.json(response);
   });
   const adapter=railwayCFDWorker("/engineering-api",capabilities);
+  assert.equal(await (await adapter.downloadLog(job,new AbortController().signal)).text(),nativeLog);
+  legacyLogResponse = true;
+  await assert.rejects(adapter.downloadLog(job,new AbortController().signal),/does not support complete log downloads/);
+  legacyLogResponse = false;
   assert.equal((await adapter.logs(job,0,new AbortController().signal)).nextCursor,9);
   response={...job,studyId:"different",cursor:0,nextCursor:9,text:"Time = 1\n"};
   await assert.rejects(adapter.logs(job,0,new AbortController().signal),/different study/);

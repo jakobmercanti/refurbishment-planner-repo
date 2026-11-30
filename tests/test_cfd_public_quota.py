@@ -221,7 +221,8 @@ def test_parallel_profile_is_advertised_only_after_all_models_pass(tmp_path, mon
     profile = openfoam_smoke.acceptance(tmp_path / "fresh-acceptance")
     assert profile["processors"] == (1 if failure else 2)
     assert calls[:3] == [(1, "laminar"), (1, "kEpsilon"), (1, "kOmegaSST")]
-    assert len(calls) == (4 if failure else 6)
+    assert calls[-1] == (1, "kEpsilon")
+    assert len(calls) == (5 if failure else 7)
 
 
 def test_serial_acceptance_failure_never_enables_execution(tmp_path, monkeypatch):

@@ -531,7 +531,6 @@ export function newCFDScenario(
     sourceBuildingId: projectId,
     createdAt: now,
     updatedAt: now,
-    physics: { turbulence: "laminar" },
   });
 }
 export function duplicateCFDScenario(s: CFDScenario): CFDScenario {

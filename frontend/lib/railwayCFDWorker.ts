@@ -35,11 +35,15 @@ const resultSchema = z.object({jobId: z.uuid(), studyId: z.string(), clientRevis
   pressureUnit: z.literal("m2/s2"), accepted: z.boolean(), artifacts: z.array(artifactSchema).max(MAX_SAMPLING_PLANES+2),
   expiresAt: z.number().finite().optional(),
   operation:z.enum(["mesh","run"]).optional(),
+  turbulence:z.enum(["laminar","kEpsilon","kOmegaSST"]).optional(),
   mesh:z.object({cells:z.number().int().positive(),maxNonOrthogonality:z.number().finite().optional(),
     maxSkewness:z.number().finite().optional(),maxAspectRatio:z.number().finite().optional(),minVolumeM3:z.number().finite().optional(),
     concaveCells:z.int().min(0).max(500000).optional(), finiteVolumeQualityPassed:z.literal(true).optional(),
     extendedCheck:z.enum(["passed","concavityWarning"]).optional(), warnings:z.array(z.string().max(500)).max(8).optional()}).optional(),
   convergence:z.object({converged:z.boolean(),target:z.number().finite().positive().optional(),
+    finalIteration:z.number().finite().nonnegative().nullable().optional(), maxIterations:z.int().positive().optional(),
+    budgetExhausted:z.boolean().optional(), turbulence:z.enum(["laminar","kEpsilon","kOmegaSST"]).optional(),
+    aboveTarget:z.array(z.string().max(100)).max(32).optional(), missingFields:z.array(z.string().max(100)).max(32).optional(),
     finalInitialResiduals:z.record(z.string().max(100),z.number().finite().nonnegative()).optional()}).optional(),
   conservation:z.object({passed:z.boolean(),relativeImbalance:z.number().finite().nonnegative(),
     tolerance:z.number().finite().positive(),fluxM3S:z.record(z.string().max(200),z.number().finite())}).optional(),
@@ -62,7 +66,7 @@ function workerRejection(data: Uint8Array, status: number): string {
   return fallback;
 }
 
-async function workerRequest(base: string, path: string, signal: AbortSignal, body?: unknown, max = 1024**2): Promise<Uint8Array<ArrayBuffer>> {
+async function workerRequest(base: string, path: string, signal: AbortSignal, body?: unknown, max = 1024**2, contentType?: string): Promise<Uint8Array<ArrayBuffer>> {
   signal.throwIfAborted();
   const session = await currentSession(); signal.throwIfAborted();
   if (!session) throw new CFDWorkerError("Sign in with a verified account to use Climoptix's free simulations.", 401);
@@ -77,6 +81,8 @@ async function workerRequest(base: string, path: string, signal: AbortSignal, bo
   const data = await readBoundedResponse(response, response.ok ? max : 16384, "Worker response exceeded its size bound.");
   if (storedAccountId() !== session.user.id) throw new CFDWorkerError("Account changed. Reopen your workspace.", 401);
   if (!response.ok) throw new CFDWorkerError(workerRejection(data, response.status), response.status);
+  if (contentType && response.headers.get("content-type")?.split(";")[0] !== contentType)
+    throw new Error("The connected worker does not support complete log downloads. Refresh the workbench and retry.");
   return data;
 }
 export async function workerJSON(base: string, path: string, signal: AbortSignal, body?: unknown): Promise<unknown> {
@@ -151,6 +157,10 @@ export function railwayCFDWorker(base: string, capabilities: WorkerCapabilities)
       checkedWorkerJob(data, job);
       if (data.cursor !== cursor || data.nextCursor < cursor) throw new Error("Out-of-order worker telemetry.");
       return data;
+    },
+    async downloadLog(job: CFDWorkerJob, signal: AbortSignal) {
+      const bytes = await workerRequest(base, `${jobPath(job.id)}/logs?download=true`, signal, undefined, 8 * 1024**2, "text/plain");
+      return new Blob([bytes], {type: "text/plain"});
     },
     async result(job: CFDWorkerJob, signal: AbortSignal) {
       const data = resultSchema.parse(await workerJSON(base, `${jobPath(job.id)}/result`, signal));

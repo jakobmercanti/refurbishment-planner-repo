@@ -695,7 +695,7 @@ export function ClimoptixWorkspace({
         setBoundarySurfaceRequest({ studyId: scenario.id, id, nonce: crypto.randomUUID() });
       }
     }
-    if (device || object) {
+    if ((device || object) && group !== "physics" && group !== "mesh") {
       openPhase("equipment");
       return;
     }
@@ -1328,7 +1328,7 @@ export function ClimoptixWorkspace({
                           resultsView === "monitor" && (
                             remoteWorker.adapter && jobs[scenario.id]?.job ? <ClimoptixWorkerMonitor
                               key={`${remoteWorker.adapter.namespace}:${jobs[scenario.id].job!.id}`} adapter={remoteWorker.adapter} job={jobs[scenario.id].job!}
-                              name={scenario.name} older={jobs[scenario.id].input !== currentWorkerInput}
+                              name={scenario.name} older={jobs[scenario.id].input !== currentWorkerInput} onPhysics={() => openPhase("physics")}
                               onVTK={(file, buildingPlane) => {
                                 const entry = jobs[scenario.id];
                                 const job = entry?.job;

@@ -6,8 +6,8 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.cfd_slice_service import view_root
+from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_case import Submission, background_grid, compile_case, validate_submission
 from backend.app.openfoam_runtime import convergence, flow_balance, mesh_metrics
 from backend.app.openfoam_service import Store, authenticate, create_app
@@ -152,6 +152,60 @@ def test_auth_and_finite_body_are_fail_closed(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as rejected:
         authenticate('Bearer token')
     assert rejected.value.status_code == 403
+
+
+def test_complete_log_download_is_not_the_loaded_prefix_and_remains_owner_scoped(tmp_path):
+    app = create_app(tmp_path, start_runner=False)
+    owner = VerifiedUser(uuid4(), 'owner@example.com', True)
+    app.dependency_overrides[authenticate] = lambda: owner
+    row = app.state.store.submit(str(owner.id), fixture())
+    path = app.state.store.path(row['id']) / 'solver.log'
+    path.parent.mkdir(parents=True)
+    full_log = b'x' * (1024**2 + 17) + b'\nSIMPLE solution converged in 1518 iterations\nEnd\n'
+    path.write_bytes(full_log)
+    url = f"/climoptix/worker/jobs/{row['id']}/logs?download=true"
+    with TestClient(app) as client:
+        response = client.get(url)
+        assert response.content == full_log
+        assert response.headers['cache-control'] == 'no-store'
+        assert '.log' in response.headers['content-disposition']
+        assert client.get(url.replace('?download=true', '?cursor=0')).json()['nextCursor'] == 128 * 1024
+        app.dependency_overrides[authenticate] = lambda: VerifiedUser(uuid4(), 'other@example.com', True)
+        assert client.get(url).status_code == 404
+        app.dependency_overrides[authenticate] = lambda: owner
+        path.write_bytes(b'x' * (8 * 1024**2 + 1))
+        assert client.get(url).status_code == 413
+
+
+def test_convergence_diagnoses_a_plateau_without_confusing_pressure_corrections():
+    rows = '\n'.join(f'Solving for {field}, Initial residual = {value}, Final residual = 1e-9'
+                     for field, value in [('Ux', '.003'), ('Uy', '.002'), ('Uz', '.002'), ('p', '.02')])
+    result = convergence('Time = 2000\n' + rows + '\nSolving for p, Initial residual = 1e-8',
+                         1e-4, 'laminar', max_iterations=2000)
+    assert not result['converged'] and result['budgetExhausted']
+    assert result['aboveTarget'] == ['Ux', 'Uy', 'Uz', 'p']
+    assert result['finalInitialResiduals']['p'] == .02
+
+
+def test_laminar_jet_and_inlet_resolution_are_diagnosed_before_running():
+    request = fixture()
+    inlet = next(v for v in request.scenario.vents if v.role == 'supply')
+    inlet.widthMm, inlet.heightMm, inlet.valueSI = 300, 200, .05
+    request.scenario.mesh.ventCellMm = 200
+    provider = PreparationOnlyProvider()
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    issues = {d['code'] for d in report['diagnostics']}
+    assert {'laminar-inlet-reynolds', 'vent-resolution'} <= issues
+    request.scenario.physics.turbulence = 'kEpsilon'
+    request.scenario.mesh.ventCellMm = 50
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    assert not {'laminar-inlet-reynolds', 'vent-resolution'} & {d['code'] for d in report['diagnostics']}
+
+
+@pytest.mark.parametrize('value', ['1e999', '-0.001'])
+def test_invalid_native_residuals_cannot_be_accepted_or_written_as_json_infinity(value):
+    with pytest.raises(ValueError, match='Non-finite or negative'):
+        convergence(f'Time = 1\nSolving for Ux, Initial residual = {value}', 1e-4, 'laminar')
 
 
 @pytest.mark.parametrize('allowed,email,confirmed,status', [

@@ -20,7 +20,7 @@ def test_default_replaces_invalid_settings_without_modifying_source():
     assert request.project == project_before
     assert request.scenario.model_dump() == before
     assert scenario.seed == request.scenario.seed
-    assert scenario.physics.turbulence == "laminar"
+    assert scenario.physics.turbulence == "kEpsilon"
     assert not scenario.physics.energy
     assert scenario.resources.cpu == 1
     assert scenario.resources.memoryGb == 4
@@ -34,9 +34,11 @@ def test_default_replaces_invalid_settings_without_modifying_source():
     report = PreparationOnlyProvider().validate_scenario(request.project, scenario, request.clientRevision)
     assert report["validation"]["errors"] == 0
     assert report["surface"]["exportable"]
-    # Fingerprint of this physical setup from the deployed v1 worker compiler.
-    legacy_configuration_hash = "21bcda51077b0759d2f2d67bb377d1810c2f17178ab413b5b18cb393b4948823"
-    assert report["validation"]["configurationHash"] == legacy_configuration_hash
+    # Compare the same dated setup rather than a fingerprint whose solar date
+    # changes with the calendar. A real model change must invalidate the stamp.
+    legacy = scenario.model_copy(deep=True)
+    legacy.physics.turbulence = "laminar"
+    assert PreparationOnlyProvider().validate_scenario(request.project, legacy, request.clientRevision)["validation"]["configurationHash"] != report["validation"]["configurationHash"]
     normals = [v["outwardNormal"] for v in report["vents"]]
     assert sum(a * b for a, b in zip(*normals, strict=True)) < -.999
     assert all(p["boundary"]["thermal"]["type"] == "adiabatic" for p in report["patches"])

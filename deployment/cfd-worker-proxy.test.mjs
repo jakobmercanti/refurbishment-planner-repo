@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cfdWorkerProxy} from './cfd-worker-proxy.mjs';
 
+test('complete log download preserves query, owner token and full plaintext tail', async t => {
+  const previous=globalThis.fetch;t.after(()=>{globalThis.fetch=previous;});
+  const path='/climoptix/worker/jobs/11111111-1111-4111-8111-111111111111/logs';
+  const log='x'.repeat(1024**2+17)+'\nEnd\n';
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(url.href,'https://worker.example'+path+'?download=true');
+    assert.equal(options.headers.Authorization,'Bearer log-token');
+    return new Response(log,{headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  };
+  const response=await cfdWorkerProxy(new Request('https://planner.example'+path+'?download=true',
+    {headers:{Authorization:'Bearer log-token'}}),path,'https://worker.example');
+  assert.equal(response.status,200);assert.equal(response.headers.get('Cache-Control'),'no-store');
+  assert.match(response.headers.get('Content-Type'),/^text\/plain/);assert.equal(await response.text(),log);
+});
+
 test('mesh inspection keeps authenticated exact routes and forwards cancellation', async t => {
   const original = globalThis.fetch; t.after(() => {globalThis.fetch = original;});
   const id = '11111111-1111-4111-8111-111111111111', controller = new AbortController();

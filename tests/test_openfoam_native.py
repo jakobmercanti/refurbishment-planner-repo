@@ -18,8 +18,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-@pytest.mark.parametrize("level,offset", [(0, 0), (1, 0), (1, 73), (2, 73)])
-def test_room_with_internal_refinement_passes_native_quality(tmp_path, level, offset):
+def room_fixture(level=1, offset=0):
     request = fixture(local_refinement=True).model_copy(update={"operation": "mesh"})
     # Non-grid-aligned dimensions from the reported room bounds. These are a
     # synthetic regression room, not a reconstruction of the user's project.
@@ -53,12 +52,37 @@ def test_room_with_internal_refinement_passes_native_quality(tmp_path, level, of
     report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
     request.sourceHash = report["validation"]["sourceHash"]
     request.configurationHash = report["validation"]["configurationHash"]
+    return request
+
+
+@pytest.mark.parametrize("level,offset", [(0, 0), (1, 0), (1, 73), (2, 73)])
+def test_room_with_internal_refinement_passes_native_quality(tmp_path, level, offset):
+    request = room_fixture(level, offset)
     result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
     assert result["accepted"] and result["mesh"]["finiteVolumeQualityPassed"]
     assert result["mesh"]["minVolumeM3"] > 0
     log = (tmp_path / "case/solver.log").read_text()
     assert "--- checkMesh -allTopology -meshQuality ---" in log
     assert "--- checkMesh -allGeometry -allTopology -meshQuality ---" in log
+
+
+def test_stronger_floor_jet_and_two_wall_vents_converge(tmp_path):
+    request = room_fixture()
+    request.operation = "run"
+    request.scenario.physics.turbulence = "kEpsilon"
+    request.scenario.physics.numerics.maxIterations = 2000
+    provider = PreparationOnlyProvider()
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    floor = next(p for p in report["patches"] if p["kind"] == "floor")
+    request.scenario.vents.append(Vent(id="floor-supply", name="Floor supply", role="supply",
+        host={"patchId": floor["id"], "u": .12, "v": .45}, widthMm=300, heightMm=200,
+        control="volumeFlow", valueSI=.05))
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
+    print("three-vent native acceptance:", result["convergence"], result["conservation"], flush=True)
+    assert result["accepted"]
 
 
 def test_runtime_acceptance_requires_native_mesh_solves_and_telemetry(tmp_path):

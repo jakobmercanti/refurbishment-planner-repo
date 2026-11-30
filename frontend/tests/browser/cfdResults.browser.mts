@@ -175,9 +175,95 @@ test('residual dropdown selects multiple full-history graphs with a four-field t
   assert.ok(boxes[0].y===boxes[1].y&&boxes[2].y===boxes[3].y&&boxes[1].x>boxes[0].x&&boxes[2].y>boxes[0].y,JSON.stringify(boxes));
   for(const graph of await ui.locator('.cfx-residual-grid svg').all())assert.match(await graph.textContent(),/150 iterations/);
   const select=ui.getByRole('combobox',{name:'Residuals to display',exact:true});await select.selectOption('Uy');assert.equal(await figures.count(),3);
+  await select.selectOption('Uz');assert.equal(await figures.count(),2);
+  const twoWidth = await figures.first().evaluate(node=>node.getBoundingClientRect().width);
+  await select.selectOption('p');assert.equal(await figures.count(),1);
+  await eventually(()=>figures.first().evaluate(node=>node.getBoundingClientRect().width),width=>width>twoWidth*1.8);
+  await eventually(()=>ui.locator('.cfx-residual-grid svg').first().evaluate(node=>Math.abs(node.viewBox.baseVal.width-node.getBoundingClientRect().width)),difference=>difference<2);
+  if(process.env.BROWSER_ARTIFACTS)await page.screenshot({path:`${process.env.BROWSER_ARTIFACTS}/residual-one-plot.png`});
+  await select.selectOption('Uz');await select.selectOption('p');
   await select.selectOption('Uy');assert.equal(await figures.count(),4);
   await ui.getByRole('combobox',{name:'Residual measure',exact:true}).selectOption('final');assert.equal(await ui.getByRole('img',{name:/Final residual graph/}).count(),4);
   if(process.env.BROWSER_ARTIFACTS)await page.screenshot({path:`${process.env.BROWSER_ARTIFACTS}/residuals-four-graphs.png`});
+});
+
+test('mesh edge and transparent modes have different depth and opacity behavior', async t => {
+  const project = cfdProject(false), studyId = project.cfdScenarios[0].id, meshId = 'a'.repeat(64);
+  const job = {id:jobId, studyId, clientRevision:'c'.repeat(64), phase:'Completed', operation:'mesh', progress:100, message:'Checked mesh completed.'};
+  const points = new Float64Array([0,0,0,1000,0,0,1000,1000,0,0,1000,0,0,0,1000,1000,0,1000,1000,1000,1000,0,1000,1000]);
+  const triangles = new Uint32Array([0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]);
+  const edges = new Uint32Array([0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7]);
+  const header = JSON.stringify({schemaVersion:1,meshId,units:'mm',points:8,triangles:12,edges:12,sectionCells:0,axis:null,coordinateMm:null});
+  const size = Math.ceil(header.length/8)*8, bytes = new Uint8Array(8+size+points.byteLength+triangles.byteLength+edges.byteLength);
+  bytes.set(new TextEncoder().encode('CMI1'));new DataView(bytes.buffer).setUint32(4,size,true);
+  bytes.set(new TextEncoder().encode(header.padEnd(size,' ')),8);
+  bytes.set(new Uint8Array(points.buffer),8+size);bytes.set(new Uint8Array(triangles.buffer),8+size+points.byteLength);
+  bytes.set(new Uint8Array(edges.buffer),8+size+points.byteLength+triangles.byteLength);
+  const {page,ui} = await open(t,project,async route=>{
+    const url = new URL(route.request().url()), path=url.pathname;
+    if(path.endsWith('/capabilities'))return route.fulfill({json:caps});
+    if(path.endsWith('/jobs'))return route.fulfill({json:[job]});
+    if(path.endsWith('/mesh'))return route.fulfill({json:{schemaVersion:1,meshId,jobId,projectId:project.projectId,studyId,
+      clientRevision:job.clientRevision,units:'mm',cells:1,faces:6,points:8,boundsMm:[[0,0,0],[1000,1000,1000]],patches:[],regions:['defaultRegion'],expiresAt:Date.now()/1000+3600,representation:'Final checked polyMesh'}});
+    if(path.endsWith('/mesh-geometry'))return route.fulfill({body:Buffer.from(bytes)});
+    if(path.endsWith('/result'))return route.fulfill({json:{jobId,studyId,clientRevision:job.clientRevision,sourceHash:'b'.repeat(64),configurationHash:'d'.repeat(64),pressureUnit:'m2/s2',accepted:true,operation:'mesh',artifacts:[],mesh:{cells:1}}});
+    return route.fulfill({json:job});
+  });
+  await cfdWindow(ui,'Imported results');await ui.getByRole('tablist',{name:'Results views',exact:true}).getByRole('tab',{name:'Mesh',exact:true}).click();
+  await ui.getByRole('button',{name:'Inspect mesh',exact:true}).click();
+  await ui.getByRole('button',{name:'Fit view',exact:true}).click();
+  const mode = ui.getByRole('combobox',{name:'Mesh display mode',exact:true});
+  const materials = () => page.evaluate(()=>{
+    const out=[];window.__resultScene()?.scene.getObjectByName('cfd-mesh-inspection')?.traverse(node=>{
+      if(node.material)out.push({type:node.type,colorWrite:node.material.colorWrite,depthWrite:node.material.depthWrite,transparent:node.material.transparent,opacity:node.material.opacity});
+    });return out;
+  });
+  await mode.selectOption('wireframe');
+  await eventually(materials,rows=>rows.some(row=>row.type==='Mesh'&&!row.colorWrite&&row.depthWrite));
+  assert.ok((await materials()).some(row=>row.type==='LineSegments'&&row.opacity===1));
+  if(process.env.BROWSER_ARTIFACTS){
+    await ui.getByRole('button',{name:'Minimise Simulation setup',exact:true}).click();
+    await page.screenshot({path:`${process.env.BROWSER_ARTIFACTS}/mesh-visible-edges.png`});
+    await page.getByRole('button',{name:'Restore Simulation setup',exact:true}).click();
+  }
+  await ui.getByRole('button',{name:'Full opacity',exact:true}).click();
+  await mode.selectOption('transparent');
+  await eventually(materials,rows=>rows.some(row=>row.type==='Mesh'&&row.colorWrite&&row.transparent&&row.opacity===.35&&!row.depthWrite));
+  assert.ok((await materials()).some(row=>row.type==='LineSegments'&&row.opacity===.4));
+  if(process.env.BROWSER_ARTIFACTS){
+    await ui.getByRole('button',{name:'Minimise Simulation setup',exact:true}).click();
+    await page.screenshot({path:`${process.env.BROWSER_ARTIFACTS}/mesh-transparent.png`});
+    await page.getByRole('button',{name:'Restore Simulation setup',exact:true}).click();
+  }
+  await ui.getByRole('button',{name:'Exit inspection',exact:true}).click();
+});
+
+test('complete native log download is independent of the loaded prefix and old failures link to Physics', async t => {
+  const project=cfdProject(false),studyId=project.cfdScenarios[0].id;
+  const job={id:jobId,studyId,clientRevision:'c'.repeat(64),phase:'Failed',operation:'run',progress:null,message:'Steady residual target not reached.'};
+  const completeLog='x'.repeat(1024**2+17)+'\nTime = 2000\nEnd\n';
+  const {page,ui}=await open(t,project,async route=>{
+    const url=new URL(route.request().url()),path=url.pathname;
+    if(path.endsWith('/capabilities'))return route.fulfill({json:caps});
+    if(path.endsWith('/jobs'))return route.fulfill({json:[job]});
+    if(path.endsWith('/logs')){
+      if(url.searchParams.get('download')==='true')return route.fulfill({body:completeLog,contentType:'text/plain'});
+      const cursor=Number(url.searchParams.get('cursor')||0);
+      return route.fulfill({json:{...job,cursor,nextCursor:128*1024,text:cursor?'':completeLog.slice(0,128*1024)}});
+    }
+    if(path.endsWith('/result'))return route.fulfill({json:{jobId,studyId,clientRevision:job.clientRevision,
+      sourceHash:'b'.repeat(64),configurationHash:'d'.repeat(64),pressureUnit:'m2/s2',accepted:false,artifacts:[],turbulence:'laminar',
+      convergence:{converged:false,target:1e-4,finalIteration:2000,finalInitialResiduals:{Ux:.003,p:.02}}}});
+    return route.fulfill({json:job});
+  });
+  await cfdWindow(ui,'Convergence monitor');
+  await ui.getByText(/Above the 1.0e-4 target: Ux, p/).waitFor();
+  await ui.getByText(/Laminar flow was selected/).waitFor();
+  const pending=page.waitForEvent('download');
+  await ui.getByRole('button',{name:'Download worker log',exact:true}).click();
+  assert.equal(await readFile(await (await pending).path(),'utf8'),completeLog);
+  await ui.getByRole('button',{name:'Review physics settings',exact:true}).click();
+  assert.equal(await ui.getByRole('tablist',{name:'Climoptix setup',exact:true}).getByRole('tab',{name:'Physics',exact:true}).getAttribute('aria-selected'),'true');
 });
 
 test('a delayed plane download preserves layers added or removed while it was loading',async t=>{

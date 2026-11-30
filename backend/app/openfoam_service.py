@@ -331,7 +331,9 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
                     message = (
                         "Checked mesh completed." if submission.operation == "mesh"
                         else "Solve converged and conservation checks passed." if result["accepted"]
-                        else "Solver finished but convergence/conservation checks failed. Inspect diagnostics."
+                        else "Steady residual target not reached. See Monitor for residuals and model settings."
+                        if not result.get("convergence", {}).get("converged")
+                        else "Flow-balance target not reached. See Monitor for the measured fluxes."
                     )
                     if result["accepted"] and result.get("mesh", {}).get("warnings"):
                         message += " Mesh shape warnings are available in Monitor."
@@ -409,6 +411,7 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
         return JSONResponse({
             "status": "ok", "release": "climoptix-public-free-1",
             "meshCheckPolicy": "native-quality-v2",
+            "solverPolicy": "steady-bounded-rans-v1",
             "executionReady": state["ready"], "access": "verified-accounts",
             "validatedProcessors": state["processors"] if state["ready"] else 0,
             "freeTier": {
@@ -481,11 +484,21 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
         return public_job(store.get(str(user.id), str(job_id)), store.path(str(job_id)))
 
     @app.get(prefix + "/jobs/{job_id}/logs")
-    def logs(job_id: UUID, user: WorkerUser, cursor: int = Query(default=0, ge=0, le=8 * 1024**2)):
+    def logs(job_id: UUID, user: WorkerUser, cursor: int = Query(default=0, ge=0, le=8 * 1024**2),
+             download: bool = Query(default=False)):
         row = store.get(str(user.id), str(job_id))
         if row["expires"] == 0:
             raise HTTPException(404, "Results were deleted.")
         path = store.path(str(job_id)) / "solver.log"
+        if download:
+            if not path.is_file():
+                raise HTTPException(404, "No native solver log is available yet.")
+            with path.open("rb") as stream:
+                complete_log = stream.read(8 * 1024**2 + 1)
+            if len(complete_log) > 8 * 1024**2:
+                raise HTTPException(413, "Native log exceeds its 8 MB download bound.")
+            return Response(content=complete_log, media_type="text/plain",
+                            headers={"Content-Disposition": f'attachment; filename="{job_id}.log"'})
         size = min(path.stat().st_size, 8 * 1024**2) if path.exists() else 0
         if cursor > size:
             raise HTTPException(409, "Log cursor is no longer valid.")

@@ -134,6 +134,18 @@ export function ClimoptixConvergence({
   const defaults = series.filter(([field]) => ["Ux", "Uy", "Uz", "p"].includes(field)).map(([field]) => field);
   const activeFields = selectedFields ?? (defaults.length ? defaults : series.slice(0,4).map(([field]) => field));
   const shown = series.filter(([field]) => activeFields.includes(field));
+  const grid = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState(360);
+  useEffect(() => {
+    const element = grid.current;
+    if (!element) return;
+    const measure = () => setPlotWidth(Math.max(240, element.firstElementChild?.getBoundingClientRect().width ?? 360));
+    const observer = new ResizeObserver(measure);
+    observer.observe(element); measure();
+    return () => observer.disconnect();
+  }, [shown.length]);
+  const plotHeight = Math.min(300, Math.max(220, plotWidth * .55));
+  const right = plotWidth - 16, bottom = plotHeight - 35;
   return (
     <section
       className="cfx-convergence"
@@ -199,19 +211,19 @@ export function ClimoptixConvergence({
           </select></label><label>Residual measure<select aria-label="Residual measure" value={metric} onChange={event=>setMetric(event.target.value as typeof metric)}><option value="initial">Initial residuals</option><option value="final">Final linear-solver residuals</option></select></label></div>
           <p className="cfx-caption">One initial value per field and outer step; final values use the last correction in that step. Zero values sit at the display floor 10⁻¹²; original logs are unchanged.</p>
           {!shown.length&&<p>No graphs selected. Add a residual from the dropdown.</p>}
-          <div className="cfx-residual-grid">{shown.map(([graphField]) => <figure key={graphField}><figcaption>{graphField} · {metric === "initial" ? "Initial residuals" : "Final linear-solver residuals"}</figcaption>
+          <div ref={grid} className="cfx-residual-grid">{shown.map(([graphField]) => <figure key={graphField}><figcaption>{graphField} · {metric === "initial" ? "Initial residuals" : "Final linear-solver residuals"}</figcaption>
           <svg
-            viewBox="0 0 360 220"
+            viewBox={`0 0 ${plotWidth} ${plotHeight}`}
             role="img"
             aria-label={`${metric === "initial" ? "Residual" : "Final residual"} graph for ${graphField}`}
           >
             {[-12, -9, -6, -3, 0].map((tick) => {
-              const y = 185 - (tick + 12) * 13;
+              const y = bottom - (tick + 12) * (bottom - 29) / 12;
               return (
                 <g key={tick}>
                   <line
                     x1="47"
-                    x2="345"
+                    x2={right}
                     y1={y}
                     y2={y}
                     stroke="currentColor"
@@ -227,14 +239,14 @@ export function ClimoptixConvergence({
               const i = series.findIndex(([name]) => name === field);
               const stride = Math.max(1, Math.ceil(data.length / 1000));
               const point = (sample: ResidualSample) => [
-                47 + (sample.iteration / maxIteration) * 298,
-                185 -
+                47 + (sample.iteration / maxIteration) * (right - 47),
+                bottom -
                   (Math.max(
                     -12,
                     Math.min(0, Math.log10(Math.max(1e-12, sample[metric]))),
                   ) +
                     12) *
-                    13,
+                    (bottom - 29) / 12,
               ];
               const points = data
                 .filter((_, j) => j % stride === 0 || j === data.length - 1)
@@ -256,12 +268,12 @@ export function ClimoptixConvergence({
                 </g>
               );
             })}
-            <text x="47" y="210" fill="currentColor" fontSize="11">
+            <text x="47" y={plotHeight - 10} fill="currentColor" fontSize="11">
               0
             </text>
             <text
-              x="345"
-              y="210"
+              x={right}
+              y={plotHeight - 10}
               textAnchor="end"
               fill="currentColor"
               fontSize="11"

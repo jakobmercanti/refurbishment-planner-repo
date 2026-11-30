@@ -47,11 +47,15 @@ export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup, onOp
     </details>
     {mesh && <>
     <details open><summary>Mesh appearance<WindowHelpButton section title="Mesh appearance" steps={[
-      {heading: "Display mode", text: "Solid boundary shows the actual boundary faces and their original edges. Boundary edges shows those edges alone, without triangulation diagonals. Transparent shows the same mesh with adjustable face opacity. Section view uses the same appearance settings."},
+      {heading: "Display mode", text: "Solid boundary shows opaque faces and original edges. Boundary edges hides faces and occluded rear edges, giving a clean visible-edge view. Transparent shows translucent faces and lighter edges through the mesh. Section view uses the same appearance settings."},
       {heading: "Opacity", text: "Opacity is active in Transparent mode. Full opacity returns to solid faces immediately. Edges remain visible against both light and dark backgrounds. Transparency uses standard WebGL depth sorting."},
     ]}/></summary><fieldset disabled={!inspection.canInspect} className="cfx-mesh-inspection-fields">
       <div className="cfx-mesh-form">
-        <label>Display mode<select aria-label="Mesh display mode" value={inspection.display} onChange={event => inspection.setDisplay(event.target.value as MeshDisplay)}>
+        <label>Display mode<select aria-label="Mesh display mode" value={inspection.display} onChange={event => {
+          const mode = event.target.value as MeshDisplay;
+          if (mode === "transparent" && inspection.opacity >= 100) inspection.setOpacity(35);
+          inspection.setDisplay(mode);
+        }}>
           <option value="solid">Solid boundary</option><option value="wireframe">Boundary edges</option><option value="transparent">Transparent</option>
         </select></label>
         <button type="button" disabled={inspection.display === "solid"} onClick={() => { inspection.setDisplay("solid"); inspection.setOpacity(100); }}>Full opacity</button>

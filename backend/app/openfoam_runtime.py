@@ -152,7 +152,7 @@ def extended_mesh_diagnostics(text: str, cells: int) -> dict[str, Any]:
                          "Native topology and configured solver-quality checks passed. Review the mesh before interpreting results."]}
 
 
-def convergence(text: str, target: float, turbulent: str) -> dict[str, Any]:
+def convergence(text: str, target: float, turbulent: str, *, max_iterations: int | None = None) -> dict[str, Any]:
     # Inspect INITIAL residuals of the final outer iteration, not the reduced
     # residual of a single linear equation solve or an earlier converged time.
     iterations = re.split(r"(?m)^Time = ", text)
@@ -165,7 +165,10 @@ def convergence(text: str, target: float, turbulent: str) -> dict[str, Any]:
         final_iteration = None
     residuals = {}
     for field, value in re.findall(r"Solving for (\w+), Initial residual = ([\deE+.-]+)", tail):
-        residuals.setdefault(field, float(value))
+        measured = float(value)
+        if not math.isfinite(measured) or measured < 0:
+            raise ValueError(f"Non-finite or negative native residual for {field}.")
+        residuals.setdefault(field, measured)
     required = {"Ux", "Uy", "Uz", "p"}
     if turbulent != "laminar":
         required.update(("k", "epsilon" if turbulent == "kEpsilon" else "omega"))
@@ -175,7 +178,12 @@ def convergence(text: str, target: float, turbulent: str) -> dict[str, Any]:
         math.isfinite(residuals[f]) and residuals[f] <= target for f in required
     )
     return {"converged": passed, "finalInitialResiduals": residuals,
-            "target": target, "finalIteration": final_iteration}
+            "target": target, "finalIteration": final_iteration, "turbulence": turbulent,
+            "aboveTarget": sorted(field for field in required if field in residuals and residuals[field] > target),
+            "missingFields": sorted(required - residuals.keys()),
+            **({"maxIterations": max_iterations,
+                "budgetExhausted": final_iteration is not None and final_iteration >= max_iterations}
+               if max_iterations is not None else {})}
 
 
 def flow_balance(
@@ -326,7 +334,8 @@ def execute(
             command(["simpleFoam"], "Running")
         text = log.read_text(errors="replace")
         manifest["convergence"] = convergence(
-            text, request.scenario.physics.numerics.residualTarget, request.scenario.physics.turbulence
+            text, request.scenario.physics.numerics.residualTarget, request.scenario.physics.turbulence,
+            max_iterations=request.scenario.physics.numerics.maxIterations,
         )
         flow_names = [
             manifest["patches"][patch["id"]]

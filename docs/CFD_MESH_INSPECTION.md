@@ -173,3 +173,64 @@ acceptance cases. The public health endpoint subsequently returned HTTP 200,
 Ruff and whitespace checks passed. The uploaded runtime source hashes matched
 the committed release. Existing failed jobs retain their historical logs;
 rerunning Mesh creates a fresh execution under the deployed policy.
+
+## Mesh display, residual layout and steady-solver audit
+
+The follow-up run log supplied for this audit is exactly 1 MiB and ends halfway
+through iteration 875. It cannot establish the completed run's final residuals.
+It does show a laminar solve with a 0.005 m3/s wall supply and a 0.05 m3/s floor
+supply, balanced by a pressure outlet. The earlier native-case download contains
+the same inlet patch names and flow rates. Good instantaneous flow balance does
+not establish steady convergence.
+
+New and restored ventilation defaults now use k-epsilon consistently with the
+existing schema default. Existing explicit laminar selections are preserved.
+Steady advection uses OpenFOAM's bounded formulation for the selected momentum
+scheme and the turbulence equations. Residual targets, iteration/resource limits
+and conservation tolerances are unchanged. See the upstream
+[simpleFoam guidance](https://doc.openfoam.com/2312/tools/processing/solvers/rtm/incompressible/simpleFoam/)
+and [initial-residual termination controls](https://doc.openfoam.com/2212/tools/processing/numerics/solvers/case-termination/).
+
+A synthetic room with the reported dimensions, local refinement, two wall vents
+and the stronger floor jet converged in 345 iterations. All active initial
+residuals were below 1e-4; measured relative flow imbalance was approximately
+1.79e-8. This is not a reconstruction of the complete user project. A further
+multi-inlet case is now mandatory in worker startup acceptance, alongside the
+existing coarse/fine mesh and serial/parallel turbulence-model checks. The
+opt-in native suite passed six tests, including those complete native pipelines.
+
+Preflight now flags nominally under-resolved openings and laminar inlet Reynolds
+numbers of at least 4000 for model review. This is advisory screening, not a
+universal transition criterion or a mesh-independence claim. Monitor preserves
+the actual final iteration, model, missing residual fields, fields above target
+and exhausted-budget status, with a link to Physics. Older retained manifests
+use their existing model and residual data when the newer diagnostics are absent.
+Non-finite or negative native residuals are rejected. Pressure corrections cannot
+substitute their reduced residual for the first outer pressure residual.
+
+The log download action reads the owner's complete bounded server log at click
+time rather than the currently loaded browser prefix. Tests cover logs larger
+than 1 MiB, final-tail retention, ownership isolation, the 8 MiB ceiling and
+rejection of an old worker's JSON response. Live polling remains incremental.
+
+Boundary edges now uses a depth-only face pass to hide occluded rear edges;
+Transparent shows translucent faces and lighter through-mesh edges. Returning
+from Full opacity to Transparent restores 35 percent opacity. Residual plots use
+the available width and responsive columns, with measured SVG dimensions rather
+than stretching text. Browser regressions cover one, two and four plots and the
+actual renderer material states for both mesh modes.
+
+The targeted audit passed 263 Python tests, 20 frontend worker/mesh/telemetry
+tests, 19 project integration tests, three focused browser tests and 15 CFD/auth
+proxy tests. The initial broad frontend unit run passed
+746 of 750 tests; all four failures were reproduced in an isolated copy of the
+unchanged release: progress-label copy, thermal-handoff fingerprint expectations,
+legacy sampling-count expectations and explicit insulation-selection behavior.
+The broader deployment test selection passed 34 of 36; the two remaining tests
+expect the old cache-header spelling and former third-party CSP allowlist.
+These unrelated baseline failures remain outstanding and are not hidden by the
+focused release checks. A legacy recovery browser test also still expects a Run
+button before the current Mesh-first workflow; the new focused browser test
+independently verifies full-log download from a partially loaded failed run and
+its historical-model diagnostic link to Physics. Native CFD, current browser-layout/material checks,
+lint, type checking and the production build are separate release evidence.

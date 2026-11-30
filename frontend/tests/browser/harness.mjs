@@ -170,14 +170,18 @@ export async function cfdWindow(ui, name) {
     await page.locator(".cfx-view-window").getByLabel("Move View properties", { exact: true }).focus();
     return;
   }
-  const phases = { Simulations: ["studies", "Simulations"], Domain: ["mesh", "Solver"], Equipment: ["boundaries", "Bounds"], Boundaries: ["boundaries", "Bounds"], Physics: ["physics", "Physics"], Solver: ["mesh", "Solver"], Optimisation: ["mesh", "Solver"], "Review & export": ["results", "Results"], "Imported results": ["results", "Results"] };
-  const [id, text] = phases[aliases[name] ?? name];
+  const phases = { Simulations: ["studies", "Simulations"], Domain: ["mesh", "Mesh"], Equipment: ["boundaries", "Bounds"], Boundaries: ["boundaries", "Bounds"], Physics: ["physics", "Physics"], Solver: ["solver", "Solver"], Optimisation: ["solver", "Solver"], "Review & export": ["results", "Results"], "Imported results": ["results", "Results"], "Convergence monitor": ["results", "Results"] };
+  const [id, text] = phases[name === "Convergence monitor" ? name : aliases[name] ?? name];
   const select = ui.getByRole("combobox", { name: "CFD phase", exact: true });
   const tab = ui.getByRole("tablist", { name: "Climoptix setup", exact: true }).getByRole("tab", { name: text, exact: true });
   if (!await select.isVisible() && !await tab.isVisible()) {
-    const toolbar = page.getByRole("button", { name: "Toolbar", exact: true });
-    if (await toolbar.getAttribute("aria-expanded") !== "true") await toolbar.click();
-    await page.getByRole("menu", { name: "Climoptix windows", exact: true }).getByRole("menuitem", { name: "Show setup window", exact: true }).click();
+    const restore = page.getByRole("button", {name:"Restore Simulation setup",exact:true});
+    if(await restore.isVisible())await restore.click();
+    else {
+      const toolbar = page.getByRole("button", { name: "Toolbar", exact: true });
+      if (await toolbar.getAttribute("aria-expanded") !== "true") await toolbar.click();
+      await page.getByRole("menu", { name: "Climoptix windows", exact: true }).getByRole("menuitem", { name: "Show setup window", exact: true }).click();
+    }
   }
   if (await select.isVisible()) await select.selectOption(id);
   else await tab.click();

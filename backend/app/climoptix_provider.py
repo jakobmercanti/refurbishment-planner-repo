@@ -733,6 +733,23 @@ class PreparationOnlyProvider:
                 "Supply or extract is missing.",
                 "Check pressure/opening boundaries and intended ventilation paths.",
             )
+        for prepared in vents:
+            spec = next(v for v in scenario.vents if v.id == prepared["id"])
+            short_mm = spec.diameterMm if spec.shape == "circle" else min(spec.widthMm, spec.heightMm)
+            if scenario.mesh.ventCellMm > short_mm / 4:
+                _issue(domain.diagnostics, "warning", "mesh", "vent-resolution",
+                       f"{spec.name}: fewer than four target cells across the opening.",
+                       f"Review vent refinement; a cell target of {short_mm / 4:.6g} mm or smaller resolves four cells across it.", spec.id)
+            speed = prepared.get("meanVelocityMS")
+            if scenario.physics.turbulence != "laminar" or prepared["role"] != "supply" or speed is None:
+                continue
+            diameter_m = (spec.diameterMm if spec.shape == "circle" else
+                          2 * spec.widthMm * spec.heightMm / (spec.widthMm + spec.heightMm)) * .001
+            reynolds = abs(speed) * diameter_m * scenario.physics.densityKgM3 / scenario.physics.dynamicViscosityPaS
+            if reynolds >= 4000:
+                _issue(domain.diagnostics, "warning", "physics", "laminar-inlet-reynolds",
+                       f"{spec.name}: Laminar selected with estimated inlet Reynolds number {reynolds:.3g}.",
+                       "Review the laminar assumption for this jet. New ventilation defaults use k-epsilon; a steady solution is not guaranteed for every flow.", spec.id)
         supply = sum(v["volumeFlowM3S"] or 0 for v in vents if v["role"] == "supply")
         extract = sum(v["volumeFlowM3S"] or 0 for v in vents if v["role"] == "extract")
         pressure = any(p["boundary"]["flow"]["type"] in ("pressure", "opening") for p in patches.values())

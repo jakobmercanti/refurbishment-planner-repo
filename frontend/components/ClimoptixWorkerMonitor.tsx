@@ -13,8 +13,9 @@ import { CFDResultFiles } from "./CFDResultFiles";
 import { CFDJobProgress } from "./CFDJobProgress";
 import { CFDCollapseAll } from "./CFDCollapseAll";
 
-export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
+export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhysics}: {
   adapter: RailwayCFDWorker; job: CFDWorkerJob; name: string; older: boolean; onVTK: (file: File, buildingPlane?: boolean) => void;
+  onPhysics?: () => void;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -24,6 +25,8 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
   const {result,error:resultError,missing:noResult,retry:retryResult} = resultState;
   const [telemetry, setTelemetry] = useState<WorkerTelemetry | null>(null);
   const [busy, setBusy] = useState(false);
+  const [logDownloadJob, setLogDownloadJob] = useState<string | null>(null);
+  const downloadingLog = logDownloadJob === job.id;
   const diagnostics = useRef<HTMLDetailsElement>(null);
   const {id, studyId, clientRevision} = job;
   const actions = useRef<AbortController | null>(null);
@@ -58,6 +61,8 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
   const phase = job.phase;
   const failed = phase === "Failed";
   const meshWarnings = result?.mesh?.warnings ?? [];
+  const aboveTarget = result?.convergence?.aboveTarget ?? Object.entries(result?.convergence?.finalInitialResiduals ?? {})
+    .filter(([, value]) => result?.convergence?.target != null && value > result.convergence.target).map(([field]) => field);
   const failureLines = useMemo(() => {
     const check = text.slice(text.lastIndexOf("\n--- checkMesh") + 1).slice(-64000);
     return [...new Set(check.split(/\r?\n/).filter(line => /\*\*\*|FOAM FATAL/.test(line))
@@ -79,11 +84,26 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK}: {
         setBusy(true);setError(""); try {await adapter.cancel(job, AbortSignal.any([signal, AbortSignal.timeout(25000)]));}
         catch (error) {if (!signal.aborted) setError(error instanceof Error ? error.message : "Cancellation failed.");} finally {setBusy(false);}
       }}>Cancel job</button>}
-      <button disabled={!text} onClick={() => downloadCFD(new Blob([text], {type:"text/plain"}), `${job.id}.log`)}>Download worker log</button>
+      <button disabled={!text || downloadingLog} onClick={async () => {
+        const signal = actions.current?.signal; if (!signal || signal.aborted) return;
+        setLogDownloadJob(job.id); setError("");
+        try { downloadCFD(await adapter.downloadLog(job, signal), `${job.id}.log`); }
+        catch (error) { if (!signal.aborted) setError(error instanceof Error ? error.message : "Log download failed."); }
+        finally { setLogDownloadJob(current => current === job.id ? null : current); }
+      }}>{downloadingLog ? "Downloading log…" : "Download worker log"}</button>
     </div>
     </details>
     {(failed||meshWarnings.length||error||logError||resultError||noResult)&&<details ref={diagnostics} id="cfx-worker-diagnostics" tabIndex={-1} open><summary>Job diagnostics</summary>
     {!!meshWarnings.length && <><p>Mesh quality notes</p><ul>{meshWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul></>}
+    {result?.convergence && !result.convergence.converged && <>
+      <p>Steady convergence was not achieved{result.convergence.finalIteration != null ? ` at iteration ${result.convergence.finalIteration}` : ""}.
+        {result.convergence.budgetExhausted ? " The iteration budget was exhausted." : ""}</p>
+      {!!aboveTarget.length && <p>Above the {result.convergence.target?.toExponential(1)} target: {aboveTarget.join(", ")}.</p>}
+      {!!result.convergence.missingFields?.length && <p>Missing native residuals: {result.convergence.missingFields.join(", ")}.</p>}
+      {(result.convergence.turbulence ?? result.turbulence) === "laminar" && <p>Laminar flow was selected. Review this assumption for stronger ventilation jets; new ventilation defaults use k-epsilon.</p>}
+      <p>Small final linear-solver residuals and good flow balance alone do not establish steady convergence.</p>
+      {onPhysics && <button onClick={onPhysics}>Review physics settings</button>}
+    </>}
     {failed && <>
       <p className="cfx-error">{job.message || "The worker could not finish this simulation."}</p>
       {older && <p>This failure belongs to the submitted setup. Current settings may differ.</p>}

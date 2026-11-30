@@ -21,6 +21,7 @@ from shapely.geometry import Point
 from backend.app.climoptix_api import PreparationRequest, prepare
 from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_mesh_settings import mesh_quality_controls, snap_controls
+from backend.app.openfoam_numerics import convection_scheme
 from geometry.climoptix_models import MAX_SAMPLING_PLANES, Contract, Id, MeshRecipe, Scenario
 from geometry.climoptix_workflow import sampling_planes
 
@@ -490,17 +491,13 @@ def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dic
         )
     n = physics.numerics
     gradient = "Gauss linear" if n.gradient == "linear" else "cellLimited Gauss linear 1"
-    convection = {
-        "upwind": "Gauss upwind",
-        "linearUpwind": "Gauss linearUpwind grad(U)",
-        "limitedLinear": "Gauss limitedLinear 1",
-    }[n.convection]
+    convection = convection_scheme(n.convection)
     write_dictionary(
         root,
         "system/fvSchemes",
         f"ddtSchemes {{default steadyState;}} gradSchemes {{default {gradient};}} "
-        f"divSchemes {{default none; div(phi,U) {convection}; div(phi,k) Gauss upwind; "
-        "div(phi,epsilon) Gauss upwind; div(phi,omega) Gauss upwind; div((nuEff*dev2(T(grad(U))))) Gauss linear;} "
+        f"divSchemes {{default none; div(phi,U) {convection}; div(phi,k) bounded Gauss upwind; "
+        "div(phi,epsilon) bounded Gauss upwind; div(phi,omega) bounded Gauss upwind; div((nuEff*dev2(T(grad(U))))) Gauss linear;} "
         "laplacianSchemes {default Gauss linear corrected;} interpolationSchemes {default linear;} "
         "snGradSchemes {default corrected;} wallDist {method meshWave;}",
     )

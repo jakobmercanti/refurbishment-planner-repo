@@ -120,6 +120,41 @@ def fixture(cpu: int = 1, turbulence: str = "laminar", *, local_refinement: bool
     )
 
 
+def multi_inlet_fixture() -> Submission:
+    request = fixture(turbulence="kEpsilon", local_refinement=True)
+    room = request.project["rooms"][0]
+    room["vertices"] = [{"x": x, "y": y} for x, y in ((0, 0), (8000, 0), (8000, 5500), (0, 5500))]
+    room["wall_height"]["value"] = 2400
+    mesh = request.scenario.mesh
+    mesh.baseCellMm, mesh.minCellMm, mesh.maxCellMm = 200, 50, 400
+    mesh.maxCells, mesh.targetCells = 500000, 30000
+    for field in ("wallCellMm", "ventCellMm", "jetCellMm", "openingCellMm", "objectCellMm", "wakeCellMm"):
+        setattr(mesh, field, 200)
+    mesh.snapToleranceMm = 100
+    mesh.refinements[0].centerMm = (4000, 2750, 1200)
+    mesh.refinements[0].sizeMm = (1600, 1000, 1000)
+    mesh.refinements[0].cellMm = 100
+    request.scenario.physics.numerics.maxIterations = 2000
+    request.scenario.vents = []
+    provider = PreparationOnlyProvider()
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    walls = [p for p in report["patches"] if p["kind"] == "wall" and abs(p["normal"][0]) > .9]
+    request.scenario.vents = [
+        Vent(id=f"device-{i}", name=f"Device {i}", role="supply" if p["normal"][0] < 0 else "extract",
+             host={"patchId": p["id"]}, widthMm=800, heightMm=800,
+             control="volumeFlow" if p["normal"][0] < 0 else "pressure", valueSI=.005 if p["normal"][0] < 0 else 0)
+        for i, p in enumerate(walls)
+    ]
+    floor = next(p for p in report["patches"] if p["kind"] == "floor")
+    request.scenario.vents.append(Vent(id="floor-supply", name="Floor supply", role="supply",
+        host={"patchId": floor["id"], "u": .12, "v": .45}, widthMm=300, heightMm=200,
+        control="volumeFlow", valueSI=.05))
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    return request
+
+
 def acceptance(root: Path, cancelled=lambda: False):
     # Runtime acceptance repeats on each startup; no saved flag can enable a
     # different binary or modified compiler without exercising it again.
@@ -205,6 +240,19 @@ def acceptance(root: Path, cancelled=lambda: False):
                 "telemetry": measured,
             }
         )
+    request = multi_inlet_fixture()
+    case = root / "multiple-inlets"
+    result = execute(case, request, validate_submission(request),
+                     lambda phase, message: print(f"acceptance multiple inlets: {phase}: {message}", flush=True),
+                     cancelled)
+    measured = telemetry(case)
+    if (not result["accepted"] or not any(a["kind"] == "vtk" for a in result["artifacts"])
+        or not measured["balance"] or len(measured["probes"]) != 1 or not any(
+            sample["velocityMS"] is not None and sample["pressureM2S2"] is not None
+            for sample in measured["probes"][0]["samples"])):
+        raise ValueError("Native multiple-inlet ventilation acceptance failed.")
+    results.append({"cpu": 1, "turbulence": "kEpsilon", "fixture": "multiple-inlets", "mesh": result["mesh"],
+                    "convergence": result["convergence"], "conservation": result["conservation"], "telemetry": measured})
     (root / "acceptance.json").write_text(json.dumps(results, indent=2))
     profile = {"processors": 1 if parallel_unavailable else 2}
     (root / "runtime-profile.json").write_text(json.dumps(profile))

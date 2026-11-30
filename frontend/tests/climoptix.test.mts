@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cfdScenarioSchema,
+  newCFDScenario,
   duplicateCFDScenario,
   meshPreset,
   physicsPreset,
@@ -20,6 +21,12 @@ import { parseProject } from "../lib/projectDocument";
 import { selectFloor, duplicateFloor } from "../lib/buildingDocument";
 import { unzipSync, strFromU8 } from "fflate";
 import { cfdProject, realPreparation } from "./climoptixFixtures";
+
+test("new CFD studies share the ventilation turbulence default without overwriting explicit models", () => {
+  const scenario = newCFDScenario("11111111-1111-4111-8111-111111111111");
+  assert.equal(scenario.physics.turbulence, "kEpsilon");
+  assert.equal(cfdScenarioSchema.parse({...scenario, physics: {...scenario.physics, turbulence: "laminar"}}).physics.turbulence, "laminar");
+});
 import {
   structuralFloorFootprint,
   roofFrame,

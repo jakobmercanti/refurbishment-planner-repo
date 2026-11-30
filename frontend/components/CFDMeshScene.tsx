@@ -136,6 +136,10 @@ function MeshGeometryView({geometry, display, opacity, coordinateMm, colours, cl
   }, [coordinateMm, buffers, invalidate]);
   useEffect(() => () => { buffers.faces.dispose(); buffers.edges.dispose(); }, [buffers]);
   return <>
+      {display === "wireframe" && <mesh geometry={buffers.faces} frustumCulled={false} raycast={() => {}} renderOrder={-1}>
+        <meshBasicMaterial side={DoubleSide} clippingPlanes={clippingPlanes} colorWrite={false} depthWrite
+          polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1}/>
+      </mesh>}
       {display !== "wireframe" && <mesh geometry={buffers.faces} frustumCulled={false} raycast={() => {}}>
         <meshStandardMaterial color={colours.face} roughness={.85} side={DoubleSide} flatShading
           clippingPlanes={clippingPlanes}
@@ -143,7 +147,7 @@ function MeshGeometryView({geometry, display, opacity, coordinateMm, colours, cl
           depthWrite={display !== "transparent"} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1}/>
       </mesh>}
       <lineSegments geometry={buffers.edges} frustumCulled={false} raycast={() => {}} renderOrder={1}>
-        <lineBasicMaterial color={colours.edge} clippingPlanes={clippingPlanes} transparent={display === "transparent"} opacity={display === "transparent" ? .75 : 1}/>
+        <lineBasicMaterial color={colours.edge} clippingPlanes={clippingPlanes} transparent={display === "transparent"} opacity={display === "transparent" ? .4 : 1}/>
       </lineSegments>
     </>;
 }
