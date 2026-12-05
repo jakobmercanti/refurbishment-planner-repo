@@ -326,3 +326,26 @@ Validation:
 
 Private logs, native case data and screenshots remain in ignored local audit
 storage; they are not published to Git or uploaded with application bundles.
+
+Runtime release `fe58e5c` was deployed to the existing worker as
+`5a096c95-6996-476d-b213-94316044ebc5` and the original API as
+`9d304ab5-87ba-46c5-8daa-bb772fec2f02`; both report successful deployment.
+The cloud worker passed serial native acceptance, including the multiple-inlet
+solve. Two-CPU MPI startup failed on this host with a PMIx progress-thread error,
+so its public health correctly reports `executionReady: true` and
+`validatedProcessors: 1`. Two-CPU execution remains unverified on that deployed
+host; local serial/parallel native regressions passed. Default cases use one
+CPU. No solver acceptance threshold or startup gate was bypassed.
+
+The original API passed the stateless live release check, including current
+default numerical values, geometry preparation, settings ZIP, thermal-envelope
+preparation and private-route/non-finite-input protections. Runtime bundle
+hashes matched the committed model, defaults, exporter and runtime sources.
+The cancelled replacement API was not deployed.
+
+Cloudflare planner version `c0e21558-4df2-4145-9b2c-945193eab1f6` serves the
+matching production export. Public verification returned HTTP 200 and all 28
+current initial asset references. The page JavaScript and both changed CSS
+files have SHA-256 hashes identical to the tested export. A final browser check
+also passed with the actual setup window maximized at all three audited widths,
+matching the reported full-width Monitor reproduction.

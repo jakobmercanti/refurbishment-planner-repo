@@ -308,6 +308,8 @@ test('CFD disclosures retain outer borders across phases, nested panels, widths 
   await button(ui,'Hide Edit boundary surface').waitFor();await audit('Boundary editor');
   await button(ui,'Hide Edit boundary surface').click();
   await cfdWindow(ui,'Convergence monitor');
+  await button(ui,'Window layout for Simulation setup').click();
+  await page.getByRole('menu',{name:'Simulation setup window layout',exact:true}).getByRole('menuitem',{name:'Maximise window',exact:true}).click();
   for(const width of [2000,1440,390]){
     await page.setViewportSize({width,height:1000});
     for(const theme of ['light','dark']){
