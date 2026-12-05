@@ -44,6 +44,7 @@ import { ThermalEnvelopeWindow } from "./ThermalEnvelopeWindow";
 import {
   cfdScenarioSchema,
   newCFDScenario,
+  ventilationModel,
   ventSchema,
   type CFDScenario,
   type CFDVent,
@@ -1329,6 +1330,8 @@ export function ClimoptixWorkspace({
                             remoteWorker.adapter && jobs[scenario.id]?.job ? <ClimoptixWorkerMonitor
                               key={`${remoteWorker.adapter.namespace}:${jobs[scenario.id].job!.id}`} adapter={remoteWorker.adapter} job={jobs[scenario.id].job!}
                               name={scenario.name} older={jobs[scenario.id].input !== currentWorkerInput} onPhysics={() => openPhase("physics")}
+                              onVentilationModel={scenario.physics.mode === "steady" && scenario.physics.turbulence === "laminar" && terminalJob(jobs[scenario.id].job!)
+                                ? () => { change(ventilationModel(scenario), true); openPhase("physics"); } : undefined}
                               onVTK={(file, buildingPlane) => {
                                 const entry = jobs[scenario.id];
                                 const job = entry?.job;

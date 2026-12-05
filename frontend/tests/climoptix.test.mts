@@ -7,6 +7,7 @@ import {
   meshPreset,
   physicsPreset,
   ventSchema,
+  ventilationModel,
 } from "../lib/climoptixDocument";
 import {
   preparationInput,
@@ -16,6 +17,7 @@ import {
   scenarioImport,
   prepareCFD,
   preparationSummary,
+  defaultCFDSetup,
 } from "../lib/climoptix";
 import { parseProject } from "../lib/projectDocument";
 import { selectFloor, duplicateFloor } from "../lib/buildingDocument";
@@ -25,7 +27,32 @@ import { cfdProject, realPreparation } from "./climoptixFixtures";
 test("new CFD studies share the ventilation turbulence default without overwriting explicit models", () => {
   const scenario = newCFDScenario("11111111-1111-4111-8111-111111111111");
   assert.equal(scenario.physics.turbulence, "kEpsilon");
+  assert.equal(scenario.physics.numerics.maxIterations, 2000);
+  assert.equal(scenario.physics.numerics.residualTarget, 1e-4);
   assert.equal(cfdScenarioSchema.parse({...scenario, physics: {...scenario.physics, turbulence: "laminar"}}).physics.turbulence, "laminar");
+});
+test("upgrading a saved laminar case changes only its model and invalidates its validation", () => {
+  const original = cfdProject().cfdScenarios![0];
+  original.physics.turbulence = "laminar";
+  original.physics.numerics.residualTarget = 1e-6;
+  original.physics.numerics.maxIterations = 3471;
+  const before = structuredClone(original), updated = ventilationModel(original);
+  assert.equal(updated.physics.turbulence, "kEpsilon");
+  assert.equal(updated.validation, null);
+  assert.deepEqual({...updated, physics: {...updated.physics, turbulence: "laminar"}, validation: before.validation}, before);
+  assert.deepEqual(original, before);
+});
+test("Restore defaults cannot bring back laminar settings from an older preparation API", async t => {
+  const project = cfdProject(), original = project.cfdScenarios![0], legacy = structuredClone(original);
+  legacy.physics.turbulence = "laminar";
+  legacy.physics.numerics.maxIterations = 1000;
+  legacy.physics.numerics.residualTarget = 1e-5;
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(legacy), {status: 200}));
+  const restored = await defaultCFDSetup("/api", project, original, new AbortController().signal);
+  assert.equal(restored.physics.turbulence, "kEpsilon");
+  assert.equal(restored.physics.numerics.maxIterations, 2000);
+  assert.equal(restored.physics.numerics.residualTarget, 1e-4);
+  assert.deepEqual(restored.mesh.refinements, []);
 });
 import {
   structuralFloorFootprint,

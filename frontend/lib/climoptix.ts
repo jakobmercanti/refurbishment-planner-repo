@@ -268,6 +268,9 @@ export async function defaultCFDSetup(apiUrl: string, project: ProjectDocument, 
   // Older API deployments still return a starter refinement box. Defaults have
   // no explicit regions; applyDefaults revalidates this recipe before saving it.
   return { ...result, validation: null, mesh: { ...result.mesh, refinements: [] },
+    // A cached/older preparation API must not reinstate the retired starter model.
+    description: result.description.replace("steady laminar airflow", "steady k-epsilon airflow"),
+    physics: { ...result.physics, turbulence: "kEpsilon", numerics: { ...result.physics.numerics, maxIterations: 2000, residualTarget: 1e-4 } },
     group: scenario.group, postProcessing: { ...result.postProcessing, ...defaultSamplingPlanes() } };
 }
 export function boundarySurfaceSTL(

@@ -244,8 +244,8 @@ class Numerics(Contract):
     convection: Literal["upwind", "linearUpwind", "limitedLinear"] = "upwind"
     nonOrthogonalCorrections: int = Field(default=2, ge=0, le=20)
     relaxation: float = Field(default=0.7, gt=0, le=1)
-    residualTarget: float = Field(default=1e-5, gt=0, lt=1)
-    maxIterations: int = Field(default=1000, ge=1, le=10000000)
+    residualTarget: float = Field(default=1e-4, gt=0, lt=1)
+    maxIterations: int = Field(default=2000, ge=1, le=10000000)
     writeEveryIterations: int = Field(default=50, ge=1, le=10000000)
     balanceTolerance: float = Field(default=0.05, gt=0, le=1)
     monitor: Literal["flowBalance", "temperature", "co2"] = "flowBalance"

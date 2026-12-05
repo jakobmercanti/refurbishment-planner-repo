@@ -257,3 +257,72 @@ identical to the tested local build. This verifies deployment independently of
 Git publication. Existing studies are deliberately not migrated: a previously
 saved laminar jet case can select k-epsilon in Physics and rerun while keeping
 its vents and refinement settings.
+
+## 5 December 2026: disclosure frames and saved laminar defaults
+
+The supplied `e6617439-f8f4-4e5b-95c4-14112d5a1351.log` is complete
+(2,371,497 bytes). Both native topology/solver-quality and extended geometry
+checks report `Mesh OK` for 15,526 cells. The solve explicitly selects laminar
+Stokes flow and exhausts 2,000 iterations. At the last outer iteration, the
+first pressure residual is 0.01464021424 and velocity residuals are about
+0.0022–0.0029. Later pressure-correction residuals and the good net flow balance
+do not make this a converged steady solution. Its three ports carry 0.005 and
+0.05 m³/s into the room and approximately 0.055 m³/s out.
+
+Changing new-study defaults in the preceding release did not change stored
+laminar studies. Physics and failed-job Monitor now offer **Use k-epsilon
+ventilation model**. This changes only the model and its obsolete description,
+invalidates validation and goes through the normal saved-project/change and
+preparation paths. It preserves explicit numerical settings, mesh regions,
+vents, boundary conditions and outputs. It does not silently rerun a paid job
+or alter an explicitly chosen model on project load. The Monitor action is
+available only for a terminal job and a currently laminar steady study.
+
+The bare Python and TypeScript numerical defaults now agree with New/Restore
+defaults: k-epsilon, bounded upwind, 2,000 maximum iterations and a 1e-4 outer
+residual target. Explicit stored targets remain unchanged. Restore defaults
+also protects against an older preparation API reinstating laminar/old
+iteration settings. The tests verify that the model-only upgrade persists
+after reopening and does not replace the user's mesh or port configuration.
+
+The border defect was selector scope: old rules framed disclosures under
+`.cfx-inspector` and selected direct children, missing moved Monitor sections
+and nested telemetry. A common CFD disclosure rule now supplies the outer
+border, radius and minimum width in open and closed states. Row action menus
+retain their own button framing. The nested online-results section also gets
+the same separation as its sibling Monitor sections.
+
+Browser verification covers all main phases, enabled solar controls, view
+properties, equipment and boundary editors, and nested Monitor disclosures.
+Monitor frames and separation were checked at 390, 1,440 and 2,000 px in light
+and dark themes, with open and closed disclosures; screenshots were inspected.
+
+Validation:
+
+- 263 backend CFD regressions and 37 API/deployment tests passed.
+- All nine opt-in OpenCFD 2312 native regressions passed, including central
+  refinement, both wall-port orientations, CPU 1/2 runtime acceptance and
+  freshly restored defaults. Restored defaults converged in 393 iterations;
+  adding the stronger floor jet converged in 517, with relative imbalance
+  approximately 8.67e-9. Acceptance thresholds were not weakened.
+- An additional offline replay used the actual boundary STL and three inlet/
+  outlet flow rates from the previously supplied native archive. The current
+  exporter remeshed that surface at 200 mm: 13,776 cells, both mesh checks
+  passed, maximum non-orthogonality 25.23°, maximum skewness 0.332. K-epsilon
+  converged in 307 iterations at 1e-4, relative imbalance 8.40e-9. Inlet
+  turbulence uses current defaults; this is an archive-surface replay, not a
+  reconstruction of the complete saved project or the exact 15,526-cell job.
+- A separate replay keeping the older 108,240-cell archive mesh passed both
+  mesh checks but exceeded the local 600-second diagnostic solve limit.
+  Convergence of that retained fine mesh is unverified; it is not counted as
+  a passing solve. This does not replace or weaken the worker's resource,
+  residual, conservation or mesh-quality gates.
+- 22 focused frontend unit tests and four focused browser regressions passed;
+  the extended disclosure/editor audit also passed separately.
+- Frontend lint, type checking, production export, Python lint and whitespace
+  checks passed. The full frontend suite reported 749 passed and the same
+  four previously documented failures (progress text, thermal handoff snapshot,
+  legacy slice count and shared insulation selection), with no new failures.
+
+Private logs, native case data and screenshots remain in ignored local audit
+storage; they are not published to Git or uploaded with application bundles.

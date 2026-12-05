@@ -996,7 +996,7 @@ def test_foamlib_settings_zip_roundtrips_levels_cores_run_control_and_sampling(m
         decomposition = foamlib.FoamFile.loads(archive.read("settings/system/decomposeParDict"))
         assert decomposition["numberOfSubdomains"] == 8
         control = foamlib.FoamFile.loads(archive.read("settings/system/controlDict"))
-        assert control["endTime"] == (1000 if mode == "steady" else 600)
+        assert control["endTime"] == (2000 if mode == "steady" else 600)
         assert control["writeInterval"] == (37 if mode == "steady" else 10)
         assert control["application"] == ("simpleFoam" if mode == "steady" else "pimpleFoam")
         assert control["functions"]["solverInfo"]["type"] == "solverInfo"

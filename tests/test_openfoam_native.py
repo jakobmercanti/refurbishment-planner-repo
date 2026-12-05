@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+from backend.app.climoptix_defaults import default_setup
 from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_case import validate_submission
 from backend.app.openfoam_runtime import execute
@@ -100,3 +101,23 @@ def test_stronger_floor_jet_and_two_wall_vents_converge(tmp_path, wall_axis):
 def test_runtime_acceptance_requires_native_mesh_solves_and_telemetry(tmp_path):
     profile = acceptance(tmp_path / "acceptance")
     assert profile["processors"] in (1, 2)
+
+
+@pytest.mark.parametrize("add_floor_jet", [False, True])
+def test_restored_defaults_mesh_and_converge_with_optional_strong_jet(tmp_path, add_floor_jet):
+    request = room_fixture()
+    request.operation = "run"
+    request.scenario = default_setup(request.project, request.scenario, request.clientRevision)
+    provider = PreparationOnlyProvider()
+    if add_floor_jet:
+        report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+        floor = next(p for p in report["patches"] if p["kind"] == "floor")
+        request.scenario.vents.append(Vent(id="floor-jet", name="Floor jet", role="supply",
+            host={"patchId": floor["id"], "u": .12, "v": .45}, widthMm=300, heightMm=200,
+            control="volumeFlow", valueSI=.05))
+    report = provider.validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
+    print("restored defaults native acceptance:", result["convergence"], result["conservation"], flush=True)
+    assert result["accepted"]

@@ -6,7 +6,7 @@ from backend.app.climoptix_defaults import default_setup
 from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_case import validate_submission
 from backend.app.openfoam_smoke import fixture
-from geometry.climoptix_models import Boundary
+from geometry.climoptix_models import Boundary, Physics
 
 
 def test_default_replaces_invalid_settings_without_modifying_source():
@@ -21,6 +21,7 @@ def test_default_replaces_invalid_settings_without_modifying_source():
     assert request.scenario.model_dump() == before
     assert scenario.seed == request.scenario.seed
     assert scenario.physics.turbulence == "kEpsilon"
+    assert scenario.physics.numerics == Physics().numerics
     assert not scenario.physics.energy
     assert scenario.resources.cpu == 1
     assert scenario.resources.memoryGb == 4

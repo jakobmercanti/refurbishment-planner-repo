@@ -1,7 +1,7 @@
 "use client";
 
 import { CFDCollapseAll } from "./CFDCollapseAll";
-import { physicsPreset, type CFDScenario } from "@/lib/climoptixDocument";
+import { physicsPreset, ventilationModel, type CFDScenario } from "@/lib/climoptixDocument";
 import { Parameters } from "./CFDFields";
 import { useHvac } from "./HvacContext";
 import { requiresHvacThermalExecution } from "@/lib/hvacBridge";
@@ -76,6 +76,10 @@ export function PhysicsPanel({
           </select>
         </label>
       </div>
+      {p.mode === "steady" && p.turbulence === "laminar" && <div className="cfx-notice">
+        <p>This saved case uses laminar flow. Current ventilation defaults use k-epsilon for room airflow with inlet jets.</p>
+        <button onClick={() => onChange(ventilationModel(scenario))}>Use k-epsilon ventilation model</button>
+      </div>}
       {linked && thermalSource && <p className="cfx-notice">Linked HVAC scenario: energy and buoyancy are required. Density, cp, reference room temperature and outdoor temperature edit the same conventional operating conditions. Thermal execution is unavailable on the isothermal worker.</p>}
       {thermalSource && !linked && <p className="cfx-notice">Shared Heating or Insulation conditions require energy and buoyancy. Air properties remain case settings; thermal execution needs a compatible energy adapter.</p>}
       {!airflow && <Parameters value={p} omit={Object.keys(p).filter(k => !(thermalSource ? ["co2"] : ["energy", "co2", "boussinesq"]).includes(k))}

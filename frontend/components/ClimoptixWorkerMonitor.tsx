@@ -13,9 +13,10 @@ import { CFDResultFiles } from "./CFDResultFiles";
 import { CFDJobProgress } from "./CFDJobProgress";
 import { CFDCollapseAll } from "./CFDCollapseAll";
 
-export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhysics}: {
+export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhysics, onVentilationModel}: {
   adapter: RailwayCFDWorker; job: CFDWorkerJob; name: string; older: boolean; onVTK: (file: File, buildingPlane?: boolean) => void;
   onPhysics?: () => void;
+  onVentilationModel?: () => void;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -100,7 +101,10 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhys
         {result.convergence.budgetExhausted ? " The iteration budget was exhausted." : ""}</p>
       {!!aboveTarget.length && <p>Above the {result.convergence.target?.toExponential(1)} target: {aboveTarget.join(", ")}.</p>}
       {!!result.convergence.missingFields?.length && <p>Missing native residuals: {result.convergence.missingFields.join(", ")}.</p>}
-      {(result.convergence.turbulence ?? result.turbulence) === "laminar" && <p>Laminar flow was selected. Review this assumption for stronger ventilation jets; new ventilation defaults use k-epsilon.</p>}
+      {(result.convergence.turbulence ?? result.turbulence) === "laminar" && <>
+        <p>Laminar flow was selected. Review this assumption for stronger ventilation jets; new ventilation defaults use k-epsilon.</p>
+        {onVentilationModel && <button onClick={onVentilationModel}>Use k-epsilon ventilation model</button>}
+      </>}
       <p>Small final linear-solver residuals and good flow balance alone do not establish steady convergence.</p>
       {onPhysics && <button onClick={onPhysics}>Review physics settings</button>}
     </>}

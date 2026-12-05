@@ -240,9 +240,11 @@ test('mesh edge and transparent modes have different depth and opacity behavior'
 
 test('complete native log download is independent of the loaded prefix and old failures link to Physics', async t => {
   const project=cfdProject(false),studyId=project.cfdScenarios[0].id;
+  project.cfdScenarios[0].physics.turbulence='laminar';
+  const previous=structuredClone(project.cfdScenarios[0]);
   const job={id:jobId,studyId,clientRevision:'c'.repeat(64),phase:'Failed',operation:'run',progress:null,message:'Steady residual target not reached.'};
   const completeLog='x'.repeat(1024**2+17)+'\nTime = 2000\nEnd\n';
-  const {page,ui}=await open(t,project,async route=>{
+  const {page,ui,saved}=await open(t,project,async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(path.endsWith('/capabilities'))return route.fulfill({json:caps});
     if(path.endsWith('/jobs'))return route.fulfill({json:[job]});
@@ -264,6 +266,64 @@ test('complete native log download is independent of the loaded prefix and old f
   assert.equal(await readFile(await (await pending).path(),'utf8'),completeLog);
   await ui.getByRole('button',{name:'Review physics settings',exact:true}).click();
   assert.equal(await ui.getByRole('tablist',{name:'Climoptix setup',exact:true}).getByRole('tab',{name:'Physics',exact:true}).getAttribute('aria-selected'),'true');
+  await cfdWindow(ui,'Convergence monitor');
+  await button(ui,'Use k-epsilon ventilation model').click();
+  const upgraded=(await eventually(saved,p=>p.cfdScenarios[0].physics.turbulence==='kEpsilon')).cfdScenarios[0];
+  for(const key of ['vents','mesh','boundaries','outputs','postProcessing'])assert.deepEqual(upgraded[key],previous[key]);
+  assert.deepEqual(upgraded.physics,{...previous.physics,turbulence:'kEpsilon'});
+  await page.reload();await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption('CLIMOPTIX');
+  await cfdWindow(ui,'Physics');assert.equal(await ui.getByRole('combobox',{name:'Turbulence',exact:true}).inputValue(),'kEpsilon');
+});
+
+test('CFD disclosures retain outer borders across phases, nested panels, widths and open states', async t => {
+  const project=cfdProject(false),studyId=project.cfdScenarios[0].id;
+  const job={id:jobId,studyId,clientRevision:'c'.repeat(64),phase:'Failed',operation:'run',progress:null,message:'Steady residual target not reached.'};
+  const {page,ui}=await open(t,project,async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/capabilities'))return route.fulfill({json:caps});
+    if(path.endsWith('/jobs'))return route.fulfill({json:[job]});
+    if(path.endsWith('/logs'))return route.fulfill({json:{...job,cursor:0,nextCursor:0,text:''}});
+    if(path.endsWith('/result'))return route.fulfill({json:{jobId,studyId,clientRevision:job.clientRevision,sourceHash:'a'.repeat(64),configurationHash:'b'.repeat(64),pressureUnit:'m2/s2',accepted:false,artifacts:[]}});
+    return route.fulfill({json:job});
+  });
+  const audit=async label=>{
+    const panels=ui.locator('details:not(.cfx-row-menu):visible');
+    const frames=await panels.evaluateAll(nodes=>nodes.map(n=>{const s=getComputedStyle(n);return {title:n.querySelector(':scope > summary')?.textContent,width:s.borderTopWidth,style:s.borderTopStyle,color:s.borderTopColor,radius:s.borderTopLeftRadius,padding:s.paddingLeft};}));
+    assert.ok(frames.length,label);
+    for(const frame of frames){assert.ok(parseFloat(frame.width)>=1,`${label}: ${JSON.stringify(frame)}`);assert.equal(frame.style,'solid');assert.ok(parseFloat(frame.radius)>0);assert.ok(parseFloat(frame.padding)>0);assert.notEqual(frame.color,'rgba(0, 0, 0, 0)');}
+  };
+  for(const phase of ['Simulations','Equipment','Boundaries','Domain','Physics','Solver','Optimisation','Imported results','Review & export','Convergence monitor']){
+    await cfdWindow(ui,phase);await audit(phase);
+  }
+  await cfdWindow(ui,'Thermal Envelope & Solar Conditions');
+  await button(ui,'Enable sun exposure').click();await audit('Enabled solar settings');
+  await cfdWindow(ui,'View properties');await audit('View properties');
+  await button(ui,'Hide View properties').click();
+  await cfdWindow(ui,'Equipment');
+  await button(ui,'+ Supply').click();
+  await ui.locator('.cfx-equipment-editor').waitFor();await audit('Equipment editor');
+  await button(ui,'Hide Edit equipment').click();
+  await cfdWindow(ui,'Boundaries');
+  await ui.locator('.cfx-surface-row').first().getByRole('button',{name:/^Edit surface /}).click();
+  await button(ui,'Hide Edit boundary surface').waitFor();await audit('Boundary editor');
+  await button(ui,'Hide Edit boundary surface').click();
+  await cfdWindow(ui,'Convergence monitor');
+  for(const width of [2000,1440,390]){
+    await page.setViewportSize({width,height:1000});
+    for(const theme of ['light','dark']){
+      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+      await ui.locator('.cfx-worker-monitor details').evaluateAll(nodes=>nodes.forEach(n=>n.open=false));
+      await audit(`Monitor closed ${width} ${theme}`);
+      const gaps=await ui.locator('.cfx-worker-monitor').evaluate(n=>{
+        const boxes=Array.from(n.querySelectorAll(':scope > details, :scope > section')).map(p=>p.getBoundingClientRect());
+        return boxes.slice(1).map((box,i)=>box.top-boxes[i].bottom);
+      });
+      assert.ok(gaps.every(gap=>gap>=6),`Monitor sections need visible separation: ${gaps}`);
+      if(theme==='light'&&process.env.BROWSER_ARTIFACTS)await page.screenshot({path:`${process.env.BROWSER_ARTIFACTS}/monitor-borders-${width}.png`});
+      await ui.locator('.cfx-worker-monitor details').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      await audit(`Monitor open ${width} ${theme}`);
+    }
+  }
 });
 
 test('a delayed plane download preserves layers added or removed while it was loading',async t=>{

@@ -42,6 +42,8 @@ def check_api(base: str) -> dict:
         scenario = response.json()
         assert len(scenario["vents"]) == 2 and scenario["resources"]["cpu"] == 1
         assert scenario["physics"]["turbulence"] == "kEpsilon", "Ventilation defaults must use the validated RANS model"
+        assert scenario["physics"]["numerics"]["maxIterations"] == 2000
+        assert scenario["physics"]["numerics"]["residualTarget"] == 1e-4
         body["scenario"] = scenario
         response = client.post("/climoptix/prepare", json=body)
         assert response.status_code == 200, f"Preparation: HTTP {response.status_code}"

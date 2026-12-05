@@ -120,6 +120,12 @@ body .cfx-workspace :is(.cfx-grid, .cfx-actions, .cfx-study-tools, .cfx-group-he
 }
 body .cfx-workspace .cfx-insertion { height: var(--density-field-gap); }
 body .cfx-workspace :is(details:not(.cfx-row-menu), .cfx-boundary-collection, .cfx-study-group) { padding: var(--density-window-padding); }
+/* Disclosures can move between panels without losing their section frame. */
+body .cfx-workspace details:not(.cfx-row-menu) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
 body .cfx-workspace .cfx-row-menu { padding: 0; }
 body .cfx-workspace .cfx-row-menu > summary { min-height: var(--density-control-min-height); }
 body .cfx-workspace :is(h2, h3) { margin-block: 0 var(--density-section-gap); }
@@ -467,6 +473,9 @@ body .cfx-workspace .cfx-adjoint h2 { font-size:15px; margin:0; }
 body .cfx-workspace .cfx-adjoint > details { margin:0; }
 body :is(.cfx-workspace, .cfx-setup-window) details:not(.cfx-row-menu) + details:not(.cfx-row-menu) {
   margin-block-start: calc(var(--density-section-gap) + 6px);
+}
+body .cfx-workspace .cfx-worker-monitor > section {
+  margin-block: calc(var(--density-section-gap) + 6px);
 }
 body .cfx-workspace .cfx-adjoint-actions { display:flex; gap:8px; flex-wrap:nowrap; overflow-x:auto; }
 body .cfx-workspace .cfx-adjoint-actions > button { flex:1 0 140px; }

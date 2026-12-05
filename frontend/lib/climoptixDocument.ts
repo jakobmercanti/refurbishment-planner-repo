@@ -243,8 +243,8 @@ const numericsSchema = z
       .default("upwind"),
     nonOrthogonalCorrections: z.int().min(0).max(20).default(2),
     relaxation: finite.gt(0).max(1).default(0.7),
-    residualTarget: finite.gt(0).lt(1).default(1e-5),
-    maxIterations: z.int().min(1).max(10000000).default(1000),
+    residualTarget: finite.gt(0).lt(1).default(1e-4),
+    maxIterations: z.int().min(1).max(10000000).default(2000),
     writeEveryIterations: z.int().min(1).max(10000000).default(50),
     balanceTolerance: finite.gt(0).max(1).default(0.05),
     monitor: z
@@ -547,6 +547,13 @@ export function duplicateCFDScenario(s: CFDScenario): CFDScenario {
     archived: false,
     validation: null,
     postProcessing: postProcessingSchema.parse(defaultSamplingPlanes()),
+  };
+}
+/** Upgrade only the flow model; preserve explicit mesh, solver and device choices. */
+export function ventilationModel(scenario: CFDScenario): CFDScenario {
+  return { ...scenario, validation: null,
+    description: scenario.description.replace("steady laminar airflow", "steady k-epsilon airflow"),
+    physics: { ...scenario.physics, turbulence: "kEpsilon" },
   };
 }
 export function physicsPreset(
