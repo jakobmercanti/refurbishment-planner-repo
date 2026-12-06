@@ -9,6 +9,13 @@
 - Use `uv run pytest` for backend checks. Use `pnpm lint` from `frontend/` for frontend linting when the Node runtime is available.
 - Keep final updates brief: changed files, validation performed, and any remaining blocker.
 
+## Canonical working directory
+
+- The active checkout is `C:/Users/Dell/Jakob Drive/P1 - Consultancy/P2 - Renovation site/source code`.
+- Use this Google Drive location for all development, validation, commits and synchronization with `origin/master`.
+- The former Documents/ChatGPT checkout is retired. Do not recreate it or use older copied checkouts as the working source.
+- Keep runtime paths relative to the script or repository root; do not hard-code a developer-specific absolute path into application code.
+
 ## Additional frontend guidance
 
 Read and follow `frontend/AGENTS.md` before changing frontend code. It contains framework-specific instructions.

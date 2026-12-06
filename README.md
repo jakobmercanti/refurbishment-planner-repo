@@ -43,7 +43,7 @@ The simplest way to start both parts of the application is the included launcher
 2. Go to the folder that contains `start-local.cmd` (not an older copied checkout):
 
    ```powershell
-   cd "C:\Users\Dell\Documents\ChatGPT\Online refurbishment planner"
+   cd "C:\Users\Dell\Jakob Drive\P1 - Consultancy\P2 - Renovation site\source code"
    ```
 
 3. Start the application and open it in your browser:
