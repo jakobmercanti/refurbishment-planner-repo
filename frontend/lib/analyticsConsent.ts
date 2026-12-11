@@ -27,7 +27,7 @@ export function analyticsEnabled() {
 }
 
 export function initializeAnalyticsPolicy() {
-  // Only Cloudflare's own edge country signal selects the UK exception. No
+  // Only Cloudflare's own edge country signal selects a reviewed region. No
   // location, identifier or browser information is included in an action event.
   policyRequest ??= (async () => {
     try {

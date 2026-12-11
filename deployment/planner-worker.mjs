@@ -5,6 +5,9 @@ import { authProxy } from './auth-proxy.mjs';
 export { PasswordAttempts } from './password-attempts.mjs';
 
 const BASE = '/planner';
+// Reviewed 2026-12-11 for this non-identifying, service-improvement counter only.
+// See docs/ANALYTICS_2026-12-11.md before expanding this list or the event data.
+const AGGREGATE_COUNT_COUNTRIES = new Set(['GB', 'US', 'CA', 'AU', 'NZ']);
 const headers = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -65,9 +68,9 @@ export default {
       const endpoint = path.slice('/engineering-api'.length);
       if (endpoint === '/analytics/policy') {
         if (request.method !== 'GET') return respond(new Response('Method not allowed', { status: 405 }));
-        // Scope the PECR statistical-purpose exception to UK requests. Do not
-        // trust caller-supplied country headers, retain country, or forward it.
-        const mode = request.cf?.country === 'GB' ? 'aggregate' : 'consent';
+        // Only Cloudflare's trusted edge signal selects a reviewed region.
+        // Do not trust caller country headers, retain country, or forward it.
+        const mode = AGGREGATE_COUNT_COUNTRIES.has(request.cf?.country) ? 'aggregate' : 'consent';
         return respond(Response.json({ mode }, { headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } }));
       }
       if (endpoint.startsWith('/climoptix/worker/')) return secureRespond(await cfdWorkerProxy(request, endpoint, env.CFD_WORKER_ORIGIN));

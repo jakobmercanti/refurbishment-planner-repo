@@ -138,10 +138,14 @@ Cloudflare and Railway still see technical request data. Counts are best-effort
 and cannot prove a file was saved to disk.
 
 UK visits use the PECR statistical-purposes exception for service improvement
-only. The Worker chooses aggregate mode solely from request.cf.country === GB;
-country is not retained or sent to PostHog. All other/unknown locations and failed
-policy checks require explicit versioned consent, which expires after 180 days.
-A non-blocking notice explains counts and provides a one-click objection in UK
+only. The same non-identifying counts are enabled for the United States, Canada,
+Australia and New Zealand under the reviewed scope in
+docs/ANALYTICS_2026-12-11.md. This is not a general exemption for browser analytics
+or personal data. The Worker chooses aggregate mode only when request.cf.country
+is GB, US, CA, AU or NZ; country is not retained or sent to PostHog. All
+other/unknown locations and failed policy checks require explicit versioned
+consent, which expires after 180 days. Caller-supplied country headers cannot
+enable counting. A non-blocking notice provides a one-click objection in aggregate
 mode, or equally prominent Allow counts / No thanks choices in consent mode.
 Settings → Privacy and local saving allows an objection or a later opt-in.
 An explicit rejection (including the legacy
@@ -154,7 +158,7 @@ share one aggregate-production identifier, which cannot measure people/sessions.
 Before claiming regulatory compliance, the operator must verify the PostHog
 project has IP capture, autocapture, replay, heatmaps, person profiles and
 automatic page views disabled, review retention and international-transfer
-terms, and obtain advice for jurisdictions outside the UK. These account
+terms, and review the regional scope before changing the allowlist or payload. These account
 settings and arrangements have not been independently verified by code changes.
 
 ## Validation

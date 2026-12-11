@@ -19,7 +19,7 @@ export function PlannerAnalyticsConsent() {
 
   return <section className="planner-analytics-consent" aria-labelledby="planner-analytics-consent-title">
     <h2 id="planner-analytics-consent-title">{aggregate ? "Anonymous action totals" : "Allow optional action counts?"}</h2>
-    <p>We count plan creation and downloads, including file format, to improve the free planner. We send PostHog no visitor identifier or floorplan details. {aggregate ? "These UK statistical counts are on; you can switch them off below." : "Counts stay off until you allow them."}</p>
+    <p>We count plan creation and downloads, including file format, to improve the free planner. We send PostHog no visitor identifier or floorplan details. {aggregate ? "These anonymous statistical counts are on; you can switch them off below." : "Counts stay off until you allow them."}</p>
     <p><a href="/privacy/#analytics" target="_blank" rel="noopener noreferrer">How these counts work</a> · Change your choice anytime in Settings → Privacy and local saving.</p>
     {error && <p role="alert">{error}</p>}
     <div className="planner-analytics-consent-actions">

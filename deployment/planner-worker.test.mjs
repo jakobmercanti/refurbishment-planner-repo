@@ -4,14 +4,22 @@ import worker from './planner-worker.mjs';
 import { PLANS_PAGE_VERSION } from './plans-page.mjs';
 
 const origin = 'https://www.freefloorplan3d.com';
-test('aggregate policy uses only the trusted UK edge signal and is never cached', async () => {
-  for (const country of ['GB', 'FR', 'US', undefined]) {
+test('aggregate policy allows reviewed countries only, ignores forged headers, and is never cached', async () => {
+  const cases = [
+    ['GB', 'aggregate'], ['US', 'aggregate'], ['CA', 'aggregate'],
+    ['AU', 'aggregate'], ['NZ', 'aggregate'],
+    ['FR', 'consent'], ['DE', 'consent'], ['IE', 'consent'],
+    ['NO', 'consent'], ['CH', 'consent'], ['BR', 'consent'],
+    ['IN', 'consent'], ['XX', 'consent'], ['T1', 'consent'],
+    ['us', 'consent'], ['', 'consent'], [null, 'consent'], [undefined, 'consent'],
+  ];
+  for (const [country, mode] of cases) {
     const request = new Request(origin + '/planner/engineering-api/analytics/policy', { headers: { 'CF-IPCountry': 'GB' } });
-    if (country) Object.defineProperty(request, 'cf', { value: { country } });
+    if (country !== undefined) Object.defineProperty(request, 'cf', { value: { country } });
     const response = await worker.fetch(request, {});
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
-    assert.deepEqual(await response.json(), { mode: country === 'GB' ? 'aggregate' : 'consent' });
+    assert.deepEqual(await response.json(), { mode }, String(country));
   }
 });
 test('action relay strips visitor credentials and headers before forwarding the fixed payload', async () => {

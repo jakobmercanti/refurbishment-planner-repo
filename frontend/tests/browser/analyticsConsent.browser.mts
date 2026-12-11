@@ -41,7 +41,7 @@ test("optional action counts are visible, respect rejection, and count only late
   assert.equal(harness.events.length, 1);
 });
 
-test("UK action totals work without opt-in, carry no visitor data, and honour opt-out", async t => {
+test("reviewed-region action totals work without opt-in, carry no visitor data, and honour opt-out", async t => {
   const session = await harness.session(); t.after(() => session.close()); const { page, context } = session;
   await context.route("**/analytics/policy", route => route.fulfill({ json: { mode: "aggregate" } }));
   const before = harness.events.length;
@@ -66,7 +66,7 @@ test("UK action totals work without opt-in, carry no visitor data, and honour op
   assert.equal(harness.events.length, count);
 });
 
-test("UK generated totals count a successfully validated saved plan once, not failed validation or reopening", async t => {
+test("reviewed-region generated totals count a successfully validated saved plan once, not failed validation or reopening", async t => {
   const project = newProject();
   const vertices = [{ x: 0, y: 0 }, { x: 4000, y: 0 }, { x: 4000, y: 3000 }, { x: 0, y: 3000 }];
   const measure = value => ({ value, uncertainty_mm: 0, verified: true, source_type: "USER_MEASURED" });

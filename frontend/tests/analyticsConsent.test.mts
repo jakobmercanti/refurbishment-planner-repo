@@ -66,7 +66,7 @@ test("consented downloads transmit only action and fixed format; withdrawal stop
   assert.equal(calls.length, 2);
 });
 
-test("UK statistical counts need no opt-in but never override an objection", t => {
+test("reviewed-region statistical counts need no opt-in but never override an objection", t => {
   const { values } = browser(t);
   assert.equal(analyticsConsentStatus("aggregate"), "aggregate");
   assert.equal(values.size, 0, "Default aggregate mode creates no browser identifier or consent record");
