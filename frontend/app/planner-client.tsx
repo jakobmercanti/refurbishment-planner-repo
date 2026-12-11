@@ -12,6 +12,7 @@ import styles from "./planner-guide.module.css";
 import { useCompactWorkspace } from "@/lib/useCompactWorkspace";
 import { useLocalProject } from "@/lib/useLocalProject";
 import { PlannerPrivacyDialog } from "@/components/PlannerPrivacyDialog";
+import { PlannerAnalyticsConsent } from "@/components/PlannerAnalyticsConsent";
 import { AccountDialog } from "@/components/AccountDialog";
 import { AccountStatusButton } from "@/components/AccountStatusButton";
 import { LocalAssetLibrary } from "@/components/LocalAssetLibrary";
@@ -776,6 +777,7 @@ export default function Home() {
 {placement && <div className="placement-status" role="status"><strong>Placing {placement.obstacle.name}</strong><span><span className="placement-hint-desktop">Click to place · Esc or right-click to cancel{!placement.opening && (requiresWallMount(placement.obstacle) ? " · Snaps and aligns to a wall" : " · R to rotate")}</span><span className="placement-hint-touch">Tap to place</span></span><button type="button" className="review-style-button" onClick={() => setPlacement(null)}>Cancel</button></div>}
       {assetsOpen && local.project && <LocalAssetLibrary assets={local.project.assets} instances={local.project.assetInstances} apiUrl={API_URL} onImport={asset=>{if(local.isScopeCurrent(scopeToken))local.addAsset(asset);}} onChange={next=>{if(local.isScopeCurrent(scopeToken))local.setInstances(next);}} onClose={() => setAssetsOpen(false)} />}
       {privacyOpen && <PlannerPrivacyDialog onClose={() => setPrivacyOpen(false)} />}
+      {!privacyOpen && <PlannerAnalyticsConsent />}
       {accountOpen && <AccountDialog onClose={closeAccountDialog} onSignedIn={() => { setAccountOpen(false); setClimoptixAccountPrompt(false); }} initialSection={accountInitialSection} beforeSignIn={local.carryGuestDraft}
         notice={climoptixAccountPrompt ? "Climoptix free tier: five completed simulations per verified account (lifetime), up to 500,000 cells, 2 processors and 4 GB RAM. Sign in or create an account and verify your email. If already signed in, retry after the worker connection recovers." : undefined} />}
       <CatalogueBrowser apiUrl={API_URL} open={catalogueOpen} displayUnits={preferences.units} onClose={() => setCatalogueOpen(false)} onInsert={insertCatalogueItem} />

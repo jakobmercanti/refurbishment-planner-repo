@@ -26,7 +26,7 @@ export function ProjectDownloadDialog({ file, onClose }: { file: File; onClose: 
   }, []);
   async function share() {
     setError(""); setSharing(true);
-    try { await navigator.share({ files: [shareFile] }); }
+    try { await navigator.share({ files: [shareFile] }); exported("floorplan3d"); }
     catch (reason) { if (!(reason instanceof Error && reason.name === "AbortError")) setError("Sharing is unavailable here. Use Download project instead."); }
     finally { setSharing(false); }
   }

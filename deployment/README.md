@@ -137,10 +137,19 @@ No browser PostHog SDK, autocapture, replay or browser-to-PostHog request is use
 Cloudflare and Railway still see technical request data. Counts are best-effort
 and cannot prove a file was saved to disk.
 
-Action counts are on by default; a user can object from the website privacy
-page or planner settings. Both surfaces respect ffp3d_analytics_opt_out=true
-and the legacy freefloorplan3d:analytics=no setting. If localStorage is
+UK visits use the PECR statistical-purposes exception for service improvement
+only. The Worker chooses aggregate mode solely from request.cf.country === GB;
+country is not retained or sent to PostHog. All other/unknown locations and failed
+policy checks require explicit versioned consent, which expires after 180 days.
+A non-blocking notice explains counts and provides a one-click objection in UK
+mode, or equally prominent Allow counts / No thanks choices in consent mode.
+Settings → Privacy and local saving allows an objection or a later opt-in.
+An explicit rejection (including the legacy
+freefloorplan3d:analytics=no setting) suppresses the notice. If localStorage is
 unavailable, sending fails closed. Neither choice affects planner functionality.
+Only subsequent actions are counted: accepting never replays earlier downloads.
+Use total event counts in PostHog, not unique users: all actions deliberately
+share one aggregate-production identifier, which cannot measure people/sessions.
 
 Before claiming regulatory compliance, the operator must verify the PostHog
 project has IP capture, autocapture, replay, heatmaps, person profiles and

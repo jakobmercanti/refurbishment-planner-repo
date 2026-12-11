@@ -63,6 +63,13 @@ export default {
     }
     if (path.startsWith('/engineering-api/')) {
       const endpoint = path.slice('/engineering-api'.length);
+      if (endpoint === '/analytics/policy') {
+        if (request.method !== 'GET') return respond(new Response('Method not allowed', { status: 405 }));
+        // Scope the PECR statistical-purpose exception to UK requests. Do not
+        // trust caller-supplied country headers, retain country, or forward it.
+        const mode = request.cf?.country === 'GB' ? 'aggregate' : 'consent';
+        return respond(Response.json({ mode }, { headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' } }));
+      }
       if (endpoint.startsWith('/climoptix/worker/')) return secureRespond(await cfdWorkerProxy(request, endpoint, env.CFD_WORKER_ORIGIN));
       if (endpoint.startsWith('/commercial/')) {
         const privateRespond = response => {

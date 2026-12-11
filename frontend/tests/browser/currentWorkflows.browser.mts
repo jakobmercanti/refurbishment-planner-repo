@@ -174,6 +174,7 @@ test("new outline confirmation preserves on Cancel and project Undo restores eve
 
 test("current native project download reopens in a clean context with floor and service data intact", async t => {
   const session = await harness.session(fixture(2)); t.after(() => session.close()); const { page } = session;
+  await page.getByRole("region", { name: "Allow optional action counts?", exact: true }).getByRole("button", { name: "Allow counts", exact: true }).click();
   const before = await session.saved(), download = page.waitForEvent("download");
   await menu(page, "File", /^Save\s*Ctrl/); const saved = await download;
   assert.match(saved.suggestedFilename(), /\.floorplan3d$/);

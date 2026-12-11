@@ -1,4 +1,11 @@
 .planner-privacy-window { width: min(780px, calc(100% - 16px)); }
+.planner-analytics-consent { position: fixed; z-index: 80; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(490px, calc(100vw - 24px)); max-height: calc(100dvh - 100px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel, #fff); color: var(--ink); box-shadow: 0 6px 24px #08193626; font: 400 13px/1.5 var(--font-sans), sans-serif; }
+.planner-analytics-consent h2 { margin: 0 0 8px; font: 700 15px/1.3 var(--font-sans), sans-serif; color: var(--ink); }
+.planner-analytics-consent p { margin: 8px 0; }
+.planner-analytics-consent a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.planner-analytics-consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.planner-analytics-consent-actions button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel, #fff); color: var(--ink); font: 700 13px/1.4 var(--font-sans), sans-serif; cursor: pointer; }
+.planner-analytics-consent :is(a, button):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .planner-privacy { display: grid; gap: 12px; padding: 10px 8px 16px; color: var(--ink); font: 400 calc(13px * var(--density-font-scale, 1))/1.58 var(--font-sans), sans-serif; }
 .planner-privacy-heading { padding: 8px 10px 12px; border-bottom: 1px solid var(--line); }
 .planner-privacy-heading h1 { margin: 7px 0 5px; color: var(--deep); font: 750 calc(24px * var(--density-font-scale, 1))/1.15 var(--font-sans), sans-serif; letter-spacing: -.035em; }

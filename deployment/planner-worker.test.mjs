@@ -4,6 +4,38 @@ import worker from './planner-worker.mjs';
 import { PLANS_PAGE_VERSION } from './plans-page.mjs';
 
 const origin = 'https://www.freefloorplan3d.com';
+test('aggregate policy uses only the trusted UK edge signal and is never cached', async () => {
+  for (const country of ['GB', 'FR', 'US', undefined]) {
+    const request = new Request(origin + '/planner/engineering-api/analytics/policy', { headers: { 'CF-IPCountry': 'GB' } });
+    if (country) Object.defineProperty(request, 'cf', { value: { country } });
+    const response = await worker.fetch(request, {});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.deepEqual(await response.json(), { mode: country === 'GB' ? 'aggregate' : 'consent' });
+  }
+});
+test('action relay strips visitor credentials and headers before forwarding the fixed payload', async () => {
+  const previous = globalThis.fetch;
+  const body = JSON.stringify({ event: 'floorplan_downloaded', format: 'pdf' });
+  let forwarded = 0;
+  try {
+    globalThis.fetch = async (target, options) => {
+      forwarded++;
+      assert.equal(String(target), 'https://example.up.railway.app/analytics/event');
+      assert.deepEqual(options.headers, { 'Content-Type': 'application/json', Origin: origin });
+      assert.equal(new TextDecoder().decode(options.body), body);
+      return new Response(null, { status: 204 });
+    };
+    const response = await worker.fetch(new Request(origin + '/planner/engineering-api/analytics/event', {
+      method: 'POST', body, headers: { Origin: origin, 'Content-Type': 'application/json',
+        Cookie: 'private=value', Authorization: 'Bearer private-token', Referer: origin + '/private-plan',
+        'User-Agent': 'private-browser', 'CF-Connecting-IP': '192.0.2.1' },
+    }), { ENGINEERING_API_ORIGIN: 'https://example.up.railway.app', ANALYTICS_RATE_LIMIT: { limit: async () => ({ success: true }) } });
+    assert.equal(response.status, 204);
+    assert.equal(forwarded, 1);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  } finally { globalThis.fetch = previous; }
+});
 test('fixture admin pages are blocked before any asset lookup, including encoded paths', async () => {
   const env = { ASSETS: { fetch: async () => assert.fail('Admin routes must never reach the asset store') } };
   for (const path of ['fixture-studio/', '%66ixture-studio/', 'FIXTURE-STUDIO/', '%2566ixture-studio/']) {
@@ -120,7 +152,7 @@ test('commercial proxy forwards only bearer credentials and exact webhook bytes'
     };
     const response = await worker.fetch(new Request(base + '/summary', { headers: { Authorization: 'Bearer jwt', Cookie: 'private=value' } }), env);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     globalThis.fetch = async (target, options) => {
       assert.equal(String(target), env.ENGINEERING_API_ORIGIN + '/commercial/stripe/webhook');
       assert.deepEqual(options.headers, { 'Content-Type': 'application/json', 'Stripe-Signature': 'signed' });
@@ -141,7 +173,7 @@ test('the canonical planner path serves assets, legacy paths redirect, and admin
   const response = await worker.fetch(new Request(origin + '/planner/'), env);
   assert.equal(await response.text(), 'planner');
   const csp = response.headers.get('Content-Security-Policy');
-  for (const host of ['www.googletagmanager.com', 'www.googleadservices.com', 'googleads.g.doubleclick.net', 'pagead2.googlesyndication.com', 'www.google.co.uk']) assert(csp.includes(host), host);
+  for (const host of ['www.googletagmanager.com', 'www.googleadservices.com', 'googleads.g.doubleclick.net', 'pagead2.googlesyndication.com', 'www.google.co.uk']) assert(!csp.includes(host), host);
   assert.deepEqual(requested, ['/index.html']);
   assert.equal((await worker.fetch(new Request(origin + '/planner/fixture-studio/'), env)).status, 404);
   for (const path of ['/catalog/items', '/settings', '/projects']) {

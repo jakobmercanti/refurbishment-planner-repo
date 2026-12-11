@@ -70,16 +70,20 @@ export async function startBrowserHarness({ climoptixEnabled = false } = {}) {
   const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
   const output = process.env.RENOVATION_FIT_EXPORT_DIR || workspacePaths().export;
   await readFile(path.join(output, "index.html")); // Fail clearly if the production export is missing.
-  const events = [], requests = [];
+  const events = [], eventRequests = [], requests = [];
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, "http://localhost");
       requests.push({ method: request.method, path: url.pathname });
       if (url.pathname === "/planner/engineering-api/analytics/event") {
         let body = ""; for await (const part of request) body += part;
+        eventRequests.push({ headers: request.headers, body: JSON.parse(body) });
         events.push(JSON.parse(body)); response.writeHead(204); response.end(); return;
       }
       const filePath = url.pathname.replace(/^\/planner(?=\/|$)/, "") || "/";
+      if (filePath === "/engineering-api/analytics/policy") {
+        response.writeHead(200, { "content-type": "application/json" }); response.end('{"mode":"consent"}'); return;
+      }
       // Static GET route handlers export extensionless bodies, not index.html.
       if (filePath === "/plans/" || filePath === "/plans") {
         const html = await readFile(path.join(output, "plans"));
@@ -104,7 +108,7 @@ export async function startBrowserHarness({ climoptixEnabled = false } = {}) {
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome", headless: true, args: ["--enable-unsafe-swiftshader"] });
   } catch (error) { await new Promise(resolve => server.close(resolve)); throw error; }
   return {
-    origin, events, requests,
+    origin, events, eventRequests, requests,
     async session(project, options = {}) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...options });
       await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
