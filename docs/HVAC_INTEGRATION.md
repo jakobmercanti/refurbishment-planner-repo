@@ -47,7 +47,7 @@ explicit case-air-settings option retains independent operating conditions.
 Changing that selection clears case-only vent overrides. Generated radiator
 treatments are transport data and are not persisted as a second heat source.
 The follow-up creation-order and bidirectional checks are recorded in
-`HVAC_SYNC_AUDIT_2026-11-02.md`.
+`git show d5f3575:docs/HVAC_SYNC_AUDIT_2026-11-02.md`.
 
 ## Authority and migration
 
@@ -126,9 +126,9 @@ Handoff snapshots are limited to five packages of 1.5 million characters each,
 with an 8 MB total project guard. This exception applies only to validated HVAC
 snapshot text. Oversized/invalid handoffs fail before committing; full packages
 can still be downloaded separately. The fresh two-pass review and corrective
-regression evidence are in `HVAC_REAUDIT_2026-11-02.md`.
+regression evidence are in `git show d5f3575:docs/HVAC_REAUDIT_2026-11-02.md`.
 The current surface-mapping implementation, source-selection rules, tested
-failure states and final audit are in `HVAC_BOUNDARY_AUDIT_2026-11-03.md`.
+failure states and final audit are in `git show d5f3575:docs/HVAC_BOUNDARY_AUDIT_2026-11-03.md`.
 
 In CFD **Objects** or **Bounds**, expand **Shared boundary capture** to review
 actual checked powers, areas, outward coefficients and missing inputs. Source
@@ -156,7 +156,8 @@ source edits invalidates stale capture data without changing historical packages
 - Tests: `frontend/tests/hvacFixtures.ts`, `hvac.test.mts`,
   `frontend/tests/browser/hvac.browser.mts`, `climoptix.browser.mts`,
   `heatingWorkbench.browser.mts`, `tests/test_hvac_document.py`.
-- Discovery and both final audit passes are the adjacent `HVAC_*.md` documents.
+- Discovery is in `HVAC_INTEGRATION_DISCOVERY.md`; historical audit passes
+  can be retrieved from Git history at `d5f3575`.
   No new dependency or separate application/store was introduced.
   The subsequent workbench refactor and its verification are recorded in
-  `CFD_REFACTOR_AUDIT.md`.
+  `git show d5f3575:docs/CFD_REFACTOR_AUDIT.md`.

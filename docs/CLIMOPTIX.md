@@ -5,7 +5,8 @@ rooms, permanent openings, floor voids, furniture, occupants and project history
 It is **preparation software, not a connected CFD solver**. There is no new
 pricing tier, payment gate, external job submission or executable case template.
 
-The supplied requirements are preserved in [CLIMOPTIX_BRIEF.txt](CLIMOPTIX_BRIEF.txt).
+The original requirements remain available in Git history:
+`git show d5f3575:docs/CLIMOPTIX_BRIEF.txt`.
 
 ## Integration and source map
 

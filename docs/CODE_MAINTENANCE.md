@@ -107,3 +107,25 @@ uv run python -m cad.generator --demo cad/output/maintenance-smoke.FCStd
 Static and automated tests cannot certify live provider credentials, webhooks or
 production infrastructure. Those require an explicitly authorised staging/live
 check. A passing suite is not building-code certification or proof of zero defects.
+
+## Local disk usage
+
+Installed packages in `.venv/` and `frontend/node_modules/` are required to run
+the local application. Keep the lockfiles (`uv.lock` and
+`frontend/pnpm-lock.yaml`); they make these packages reproducible.
+
+After stopping the local servers, `.next/`, `frontend/out/`, Python/tool caches
+and `frontend/tsconfig.tsbuildinfo` can be deleted and regenerated. The pnpm and
+uv download stores are caches, separate from the installed packages; deleting
+them may require downloads on a later install. If pnpm reports a changed store
+location after cache removal, run `pnpm install --frozen-lockfile --force` in
+`frontend/`.
+
+Remove completed test scratch directories and old copied release bundles from
+`.local-logs/` after reviewing their contents. Preserve operational privacy
+evidence and any unresolved recovery receipts. Keep source history in Git
+rather than retaining duplicate working checkouts and dated progress reports.
+
+The current `data/renovation_fit.sqlite3` and its journal files,
+`data/catalogue-assets/`, the settings JSON files and local environment files
+are application data/configuration, not disposable build caches.

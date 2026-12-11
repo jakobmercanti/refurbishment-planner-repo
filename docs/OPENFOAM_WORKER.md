@@ -182,8 +182,8 @@ These changes require the updated API, worker and frontend when deployment is
 authorized. Git publication is not a fresh real-OpenFOAM cloud solve. The previously
 recorded native runtime acceptance remains evidence for the unchanged supported
 serial solver profile; no new cloud job or manual worker/frontend deployment was
-made for these fixes. See `CFD_WORKBENCH_ASSESSMENT.md` for final source/test counts
-and Git publication status.
+made for these fixes. Historical source/test counts and publication status can be retrieved with
+`git show d5f3575:docs/CFD_WORKBENCH_ASSESSMENT.md`.
 The updated startup fixture also requires actual readable probe U/p samples and
 aligned native flux output for all three supported models before enabling runs.
 
