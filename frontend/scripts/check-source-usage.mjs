@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const repository = process.env.RENOVATION_FIT_SOURCE_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 export function moduleSpecifiers(source) {
   const ast = ts.createSourceFile("source.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

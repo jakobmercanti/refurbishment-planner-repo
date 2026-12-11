@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { workspacePaths } from "../../../scripts/local-workspace.mjs";
 
 export async function eventually(read, condition, message = "Expected state was not reached") {
   const deadline = Date.now() + 12000;
@@ -68,7 +68,7 @@ export async function writeProject(page, project, account) {
 export async function startBrowserHarness({ climoptixEnabled = false } = {}) {
   const require = createRequire(import.meta.url);
   const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-  const output = fileURLToPath(new URL("../../out/", import.meta.url));
+  const output = process.env.RENOVATION_FIT_EXPORT_DIR || workspacePaths().export;
   await readFile(path.join(output, "index.html")); // Fail clearly if the production export is missing.
   const events = [], requests = [];
   const server = createServer(async (request, response) => {

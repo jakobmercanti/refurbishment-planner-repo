@@ -3,10 +3,10 @@
 Run the complete Python checks from the repository root:
 
 ```powershell
-uv run ruff check backend geometry cad database scripts tests
-uv run ruff format --check backend geometry cad database scripts tests
-uv run mypy geometry backend database cad/generator.py
-uv run pytest
+./dev.ps1 ruff check backend geometry cad database scripts tests
+./dev.ps1 ruff format --check backend geometry cad database scripts tests
+./dev.ps1 mypy geometry backend database cad/generator.py
+./dev.ps1 test
 node --test deployment/planner-worker.test.mjs
 ```
 
@@ -101,7 +101,7 @@ are cleaned up.
 The installed FreeCAD runtime can be smoke-tested separately:
 
 ```powershell
-uv run python -m cad.generator --demo cad/output/maintenance-smoke.FCStd
+./dev.ps1 python -m cad.generator --demo cad/output/maintenance-smoke.FCStd
 ```
 
 Static and automated tests cannot certify live provider credentials, webhooks or
@@ -110,22 +110,26 @@ check. A passing suite is not building-code certification or proof of zero defec
 
 ## Local disk usage
 
-Installed packages in `.venv/` and `frontend/node_modules/` are required to run
-the local application. Keep the lockfiles (`uv.lock` and
-`frontend/pnpm-lock.yaml`); they make these packages reproducible.
+The source checkout stays in Google Drive. Development, builds, JavaScript tests,
+exports and browser artifacts run in a disposable local copy under
+`%LOCALAPPDATA%/RenovationFit/workspaces/<checkout-id>/` on Windows. Linux/macOS
+use `XDG_CACHE_HOME` or `~/.cache`. Override the base with
+`RENOVATION_FIT_CACHE_HOME`, which must be outside the checkout.
 
-After stopping the local servers, `.next/`, `frontend/out/`, Python/tool caches
-and `frontend/tsconfig.tsbuildinfo` can be deleted and regenerated. The pnpm and
-uv download stores are caches, separate from the installed packages; deleting
-them may require downloads on a later install. If pnpm reports a changed store
-location after cache removal, run `pnpm install --frozen-lockfile --force` in
-`frontend/`.
+Run `node scripts/local-workspace.mjs paths` to see the exact locations. Use the
+normal `start-local.cmd`, wrapped frontend/site `pnpm` scripts and `./dev.ps1`
+for Python tooling. The dev watcher copies source edits and removals to the local
+copy for hot reload; it never copies generated files back to Google Drive.
 
-Remove completed test scratch directories and old copied release bundles from
-`.local-logs/` after reviewing their contents. Preserve operational privacy
-evidence and any unresolved recovery receipts. Keep source history in Git
-rather than retaining duplicate working checkouts and dated progress reports.
+Next.js requires its output to remain inside its application workspace, so the
+local copy contains `.next/`, `out/`, prepared OCCT binaries and generated types.
+Installed dependencies are reused; the download stores, Python bytecode, ruff,
+mypy, pytest, coverage, temporary files and logs are kept outside source.
+Deployment packaging also uses the external `bundles/` directory. The website
+scripts follow the same policy and build their workers/static pages locally.
 
-The current `data/renovation_fit.sqlite3` and its journal files,
-`data/catalogue-assets/`, the settings JSON files and local environment files
-are application data/configuration, not disposable build caches.
+Generated data can be removed after stopping its tools and rebuilt from the
+synced source and lockfiles. Do not edit the disposable source copy. Authoring
+commands that deliberately update versioned catalogue/preview assets still edit
+source. Current databases, their journals, catalogue assets, settings JSON and
+local environment files remain in their existing locations and are preserved.

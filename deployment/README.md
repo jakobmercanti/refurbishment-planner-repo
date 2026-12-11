@@ -93,7 +93,7 @@ Build from frontend/ with:
 - NEXT_PUBLIC_ENABLE_PROGRAMMER_TOOLS=false
 
 Run pnpm build, then from the repository root:
-pnpm dlx wrangler deploy --config deployment/wrangler.jsonc
+pnpm --dir frontend run deploy
 
 Production builds explicitly use Webpack. In the isolated DOM reproduction of
 the Next.js 16.3.3 static export, the Turbopack bootstrap failed its currentScript
@@ -152,3 +152,14 @@ settings and arrangements have not been independently verified by code changes.
 
 Historical launch validation is described above. The September 23 aggregate
 analytics change was requested without running tests.
+
+## Local build and deployment paths
+
+The frontend package commands prepare a disposable workspace outside the synced
+checkout. Build the reviewed static export with `pnpm build` in `frontend/`,
+using the existing release environment settings, then use `pnpm run deploy`
+from that same directory. Wrangler reads the copied deployment configuration
+and its local `frontend/out/`; its generated state stays outside Google Drive.
+Use `pnpm run deploy --dry-run` for a local packaging check without publishing.
+The backend packaging scripts likewise write to the external `bundles/` folder
+reported by `node scripts/local-workspace.mjs paths`.

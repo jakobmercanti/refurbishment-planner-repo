@@ -67,3 +67,13 @@ white walls, oak floors, blue sofa, kitchen island, dining area, two bedrooms,
 bathroom and small plants; soft daylight; entire home visible; landscape 3:2;
 no text, labels, UI or watermark. It is labelled as concept artwork, not
 software output. SVG floorplan diagrams are illustrative and not to scale.
+
+## Local generated files
+
+Use `pnpm build`, `pnpm test`, `pnpm dev` (or `pnpm preview`) and
+`pnpm run deploy`. The package scripts prepare an external disposable workspace
+before running tools; they do not write build output beside the synced source.
+Run `node ../scripts/local-workspace.mjs paths` for its location. Install packages
+from the lockfile as usual; pnpm stores downloads in the external cache.
+Deployment commands must run through the package script so Wrangler uses the
+local generated worker/assets and keeps its state outside the source checkout.

@@ -192,7 +192,7 @@ to 10⁻⁶–1, preventing numerically unsafe underflow/overflow in preparation
 
 ## Repeatable validation and examples
 
-Use the existing project checks: `uv run pytest`, and from `frontend/` run
+Use the existing project checks: `./dev.ps1 test`, and from `frontend/` run
 `pnpm test`, `pnpm typecheck`, `pnpm lint`, the production export and browser suite.
 The new `test_climoptix.py`, `climoptix.test.mts`, `climoptix.integration.mts` and
 `browser/climoptix.browser.mts` cover topology, all door/window states, profiles,

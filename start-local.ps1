@@ -18,7 +18,8 @@ $env:Path = $pathValue
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $frontendRoot = Join-Path $projectRoot "frontend"
-$logRoot = Join-Path $projectRoot ".local-logs"
+$logRoot = $null
+$frontendBuildRoot = $null
 $frontendPort = 3000
 $frontendHealthUri = "http://127.0.0.1:$frontendPort/healthz"
 $frontendHomeUri = "http://127.0.0.1:$frontendPort/"
@@ -49,7 +50,7 @@ function Test-FrontendHealthy {
 }
 
 function Remove-StaleFrontendDevLock {
-  $lockPath = Join-Path $frontendRoot ".next\dev\lock"
+  $lockPath = Join-Path $frontendBuildRoot ".next\dev\lock"
   if (!(Test-Path -LiteralPath $lockPath)) { return }
 
   # A lock file can remain after a killed Next process. Only remove it after
@@ -163,9 +164,12 @@ function Test-ManagedServiceProcess {
     # longer contains the literal `dev` argument.  Match the project path and
     # Next's server entrypoint so refreshes stop the actual Renovation Fit
     # frontend instead of rejecting it as an unrelated Node process.
-    $frontendMarker = [regex]::Escape(([IO.Path]::GetFullPath($frontendRoot)).TrimEnd('\'))
-    if ($commandLine -match "(?i)$frontendMarker[\\/].*start-server\.js") { return $true }
-    if ($commandLine -match "(?i)$frontendMarker[\\/].*next[\\/].*" -and $commandLine -match "(?i)(^|\s)dev(\s|$)") { return $true }
+    if ($commandLine -match '(?i)scripts[\\/]local-workspace\.mjs"?\s+frontend\s+dev') { return $true }
+    foreach ($managedRoot in @($frontendRoot, $frontendBuildRoot)) {
+      $frontendMarker = [regex]::Escape(([IO.Path]::GetFullPath($managedRoot)).TrimEnd('\'))
+      if ($commandLine -match "(?i)$frontendMarker[\\/].*start-server\.js") { return $true }
+      if ($commandLine -match "(?i)$frontendMarker[\\/].*next[\\/].*" -and $commandLine -match "(?i)(^|\s)dev(\s|$)") { return $true }
+    }
     return $false
   }
 
@@ -249,7 +253,7 @@ function Stop-ExistingService {
     [string]$Service
   )
   $listeners = @(Get-PortListener $Port)
-  if ($Service -eq "frontend" -and !$listeners.Count -and (Test-Path -LiteralPath (Join-Path $frontendRoot ".next\dev\lock"))) {
+  if ($Service -eq "frontend" -and !$listeners.Count -and (Test-Path -LiteralPath (Join-Path $frontendBuildRoot ".next\dev\lock"))) {
     # Next can leave its dev server on a fallback port (for example 3010) when
     # its development lock is held. Refresh any matching Node listener too.
     $knownNodePaths = @(Get-KnownNodePaths)
@@ -353,6 +357,13 @@ if (!(Test-Path -LiteralPath (Join-Path $projectRoot "backend\app\main.py"))) {
   throw "This script must be run from the refurbishment planner project folder."
 }
 
+$nodePath = Find-CommandPath "node" @(
+  "C:\Users\Dell\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe"
+)
+. (Join-Path $projectRoot 'scripts/workspace-paths.ps1')
+$localWorkspace = Initialize-LocalWorkspace -ProjectRoot $projectRoot -NodePath $nodePath
+$logRoot = $localWorkspace.logs
+$frontendBuildRoot = Join-Path $localWorkspace.runtime 'frontend'
 New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
 
 if ($RestartExisting -or $RestartBackend) {
@@ -364,9 +375,6 @@ if ($RestartExisting) {
   Stop-ExistingService -Port $frontendPort -Service "frontend"
 }
 
-$nodePath = Find-CommandPath "node" @(
-  "C:\Users\Dell\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe"
-)
 $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
 $backendOutputLog = Join-Path $logRoot "backend.out.log"
 $backendErrorLog = Join-Path $logRoot "backend.err.log"
@@ -431,7 +439,7 @@ if (Test-FrontendHealthy) {
   }
   # Use a path relative to the working directory so Start-Process does not split
   # the project path when its folder name contains spaces.
-  $frontendProcess = Start-LoggedProcess -FilePath $nodePath -ArgumentList @($nextBinaryRelative, "dev", "--hostname", "0.0.0.0", "--port", $frontendPort) -WorkingDirectory $frontendRoot -OutputLog $frontendOutputLog -ErrorLog $frontendErrorLog
+  $frontendProcess = Start-LoggedProcess -FilePath $nodePath -ArgumentList @("scripts/local-workspace.mjs", "frontend", "dev", "--hostname", "0.0.0.0", "--port", $frontendPort) -WorkingDirectory $projectRoot -OutputLog $frontendOutputLog -ErrorLog $frontendErrorLog
   Write-Host "Starting frontend at http://localhost:$frontendPort"
 }
 

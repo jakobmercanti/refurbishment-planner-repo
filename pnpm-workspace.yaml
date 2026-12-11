@@ -1,0 +1,5 @@
+packages: []
+
+# Download stores and tool metadata must never be synced with source.
+storeDir: ~/.cache/renovation-fit/pnpm
+cacheDir: ~/.cache/renovation-fit/pnpm-cache

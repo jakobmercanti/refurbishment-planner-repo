@@ -21,4 +21,4 @@ An opening is not a structural design or a headroom compliance assessment. Confi
 - `frontend/tests/buildingPersistence.integration.mts`: multi-floor IndexedDB and portable package round trips for all six templates.
 - `frontend/tests/browser/passageOpenings.browser.mts`: catalogue and live previews, shared-wall placement, 3D rendering, reload, editing, Undo and deletion.
 
-Run `uv run pytest`, `pnpm test`, `pnpm lint`, `pnpm typecheck` and the production-build browser suite using the repository's normal test setup.
+Run `./dev.ps1 test`, `pnpm test`, `pnpm lint`, `pnpm typecheck` and the production-build browser suite using the repository's normal test setup.

@@ -3,7 +3,7 @@
 Run the authoritative suite with:
 
 ```powershell
-uv run pytest
+./dev.ps1 test
 ```
 
 The regression suite covers polygon validity, CCW/outward walls, unchanged internal dimensions,

@@ -25,6 +25,6 @@ Taxonomy and drawing conventions consulted:
 - https://reveal.kohler.com/en/articles/step-by-step-designing-your-shower-enclosure
 - https://csassets.duravit.com/3/1/Duravit_PIDS_3104972.pdf
 
-Checks: `uv run pytest`, `pnpm test:geometry`, `pnpm lint`, TypeScript and production
+Checks: `./dev.ps1 test`, `pnpm test:geometry`, `pnpm lint`, TypeScript and production
 build; browser checks cover 2D addition, live dimension edits in both directions,
 wall alignment and the shared three-level catalogue selector.

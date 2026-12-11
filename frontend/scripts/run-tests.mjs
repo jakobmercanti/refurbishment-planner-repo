@@ -29,6 +29,8 @@ export function requireTests(directory, suite) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!process.env.RENOVATION_FIT_RUNTIME_ROOT || frontend !== path.join(process.env.RENOVATION_FIT_RUNTIME_ROOT, "frontend"))
+    throw new Error("Use pnpm test/test:browser to keep test artifacts outside the source checkout.");
   const suite = process.argv[2] ?? "unit";
   const files = requireTests(path.join(frontend, "tests"), suite);
   console.log(`Running ${suite}: ${files.length} test files`);

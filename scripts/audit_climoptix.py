@@ -18,6 +18,7 @@ from geometry.climoptix_models import Scenario
 from geometry.climoptix_surface import cross, sub, unit
 from geometry.people import person_dimensions
 from scripts.audit_cfd_assets import run_mesher
+from scripts.workspace_paths import external_output, local_workspace
 
 
 def measured(value):
@@ -285,9 +286,10 @@ def stl(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=local_workspace() / "artifacts" / "audit_climoptix")
     parser.add_argument("--gmsh", type=Path)
     args = parser.parse_args()
+    args.output_dir = external_output(args.output_dir)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     summary = []
     for name, p in example_projects().items():

@@ -3,8 +3,54 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "dev": "node server.mjs",
-    "test": "node --test tests.mjs"
+    "build": "node ../scripts/local-workspace.mjs freefloorplan3d build",
+    "dev": "node ../scripts/local-workspace.mjs freefloorplan3d dev",
+    "test": "node ../scripts/local-workspace.mjs freefloorplan3d test",
+    "deploy": "node ../scripts/local-workspace.mjs freefloorplan3d deploy"
+  },
+  "localWorkspace": {
+    "commands": {
+      "build": [
+        [
+          "node",
+          "build.mjs"
+        ]
+      ],
+      "dev": [
+        [
+          "node",
+          "build.mjs"
+        ],
+        [
+          "node",
+          "server.mjs"
+        ]
+      ],
+      "test": [
+        [
+          "node",
+          "build.mjs"
+        ],
+        [
+          "node",
+          "--test",
+          "tests.mjs"
+        ]
+      ],
+      "deploy": [
+        [
+          "node",
+          "build.mjs"
+        ],
+        [
+          "pnpm",
+          "dlx",
+          "wrangler",
+          "deploy",
+          "--config",
+          "wrangler.jsonc"
+        ]
+      ]
+    }
   }
 }

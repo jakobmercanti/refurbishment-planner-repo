@@ -3,20 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-occt-assets.mjs",
-    "dev": "next dev",
-    "prebuild": "node scripts/copy-occt-assets.mjs",
-    "build": "next build --webpack",
-    "start": "next start",
-    "lint": "eslint . && node scripts/check-source-usage.mjs",
-    "check:source": "node scripts/check-source-usage.mjs",
-    "typecheck": "tsc --noEmit --incremental false",
-    "test": "node scripts/run-tests.mjs unit && node scripts/run-tests.mjs projects",
-    "test:unit": "node scripts/run-tests.mjs unit",
-    "test:geometry": "node scripts/run-tests.mjs unit",
-    "test:projects": "node scripts/run-tests.mjs projects",
-    "test:browser": "node scripts/run-tests.mjs browser",
-    "sync:dulux-colours": "node scripts/sync-dulux-colours.mjs"
+    "dev": "node ../scripts/local-workspace.mjs frontend dev",
+    "build": "node ../scripts/local-workspace.mjs frontend build",
+    "start": "node ../scripts/local-workspace.mjs frontend start",
+    "lint": "node ../scripts/local-workspace.mjs frontend lint",
+    "check:source": "node ../scripts/local-workspace.mjs frontend check:source",
+    "typecheck": "node ../scripts/local-workspace.mjs frontend typecheck",
+    "test": "node ../scripts/local-workspace.mjs frontend test",
+    "test:unit": "node ../scripts/local-workspace.mjs frontend test:unit",
+    "test:geometry": "node ../scripts/local-workspace.mjs frontend test:geometry",
+    "test:projects": "node ../scripts/local-workspace.mjs frontend test:projects",
+    "test:browser": "node ../scripts/local-workspace.mjs frontend test:browser",
+    "sync:dulux-colours": "node scripts/sync-dulux-colours.mjs",
+    "deploy": "node ../scripts/local-workspace.mjs frontend deploy"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",
@@ -47,5 +46,116 @@
     "tsx": "^4.23.15",
     "typescript": "6.0.3"
   },
-  "packageManager": "pnpm@11.19.0"
+  "packageManager": "pnpm@11.19.0",
+  "localWorkspace": {
+    "commands": {
+      "dev": [
+        [
+          "node",
+          "scripts/copy-occt-assets.mjs"
+        ],
+        [
+          "node",
+          "node_modules/next/dist/bin/next",
+          "dev",
+          "--webpack"
+        ]
+      ],
+      "build": [
+        [
+          "node",
+          "scripts/copy-occt-assets.mjs"
+        ],
+        [
+          "node",
+          "node_modules/next/dist/bin/next",
+          "build",
+          "--webpack"
+        ]
+      ],
+      "start": [
+        [
+          "node",
+          "node_modules/next/dist/bin/next",
+          "start"
+        ]
+      ],
+      "lint": [
+        [
+          "node",
+          "node_modules/eslint/bin/eslint.js",
+          "."
+        ],
+        [
+          "node",
+          "scripts/check-source-usage.mjs"
+        ]
+      ],
+      "check:source": [
+        [
+          "node",
+          "scripts/check-source-usage.mjs"
+        ]
+      ],
+      "typecheck": [
+        [
+          "node",
+          "node_modules/typescript/bin/tsc",
+          "--noEmit",
+          "--incremental",
+          "false"
+        ]
+      ],
+      "test": [
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "unit"
+        ],
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "projects"
+        ]
+      ],
+      "test:unit": [
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "unit"
+        ]
+      ],
+      "test:geometry": [
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "unit"
+        ]
+      ],
+      "test:projects": [
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "projects"
+        ]
+      ],
+      "test:browser": [
+        [
+          "node",
+          "scripts/run-tests.mjs",
+          "browser"
+        ]
+      ],
+      "deploy": [
+        [
+          "pnpm",
+          "dlx",
+          "wrangler",
+          "deploy",
+          "--config",
+          "../deployment/wrangler.jsonc"
+        ]
+      ]
+    }
+  }
 }

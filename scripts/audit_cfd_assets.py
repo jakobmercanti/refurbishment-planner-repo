@@ -1,7 +1,7 @@
 """Read-only catalogue CFD audit and optional fixed-setting Gmsh fluid benchmark.
 
 Run with uv from the repository root. Generated reports/meshes belong in an
-ignored QA directory. Gmsh is optional and is not an application dependency.
+external local workspace. Gmsh is optional and is not an application dependency.
 """
 
 import argparse
@@ -22,6 +22,7 @@ from database.cfd_proxies import cfd_proxy_for
 from database.models import FurnitureItemRecord as Item
 from geometry.cfd import build_cfd_mesh, cfd_stl
 from geometry.cfd_profiles import PROFILES, Prism
+from scripts.workspace_paths import external_output, local_workspace
 
 
 def historical_triangles(boxes):
@@ -187,13 +188,13 @@ def verify_stl(executable, directory, profile, dimensions):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="Optional v1 QA checkpoint for before/after comparison")
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=local_workspace() / "artifacts" / "audit_cfd_assets")
     parser.add_argument("--gmsh", type=Path)
     parser.add_argument("--verify-stl", action="store_true", help="Also volume-mesh all exported profile STLs")
     parser.add_argument("--cell-size-mm", type=float, default=100)
     parser.add_argument("--representative-limit", type=int, default=100)
     args = parser.parse_args()
-    args.output_dir = args.output_dir.resolve()
+    args.output_dir = external_output(args.output_dir)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     if not math.isfinite(args.cell_size_mm) or args.cell_size_mm <= 0:
         parser.error("cell size must be positive mm")

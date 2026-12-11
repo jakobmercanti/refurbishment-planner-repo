@@ -157,7 +157,7 @@ Discover narrower task-specific commands from the repository before running broa
 
 ### Backend / Python
 
-- Tests: `uv run pytest`
+- Tests: `./dev.ps1 test`
 - Lint: `uv run ruff check .`
 - Type check: `uv run mypy .`
 

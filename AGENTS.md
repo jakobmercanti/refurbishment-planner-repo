@@ -6,7 +6,7 @@
 - Preserve unrelated uncommitted changes. Do not reset, discard, or reformat files outside the task.
 - For bug fixes, identify the cause, make the smallest in-scope change, and avoid unrelated refactors.
 - For UI work, use the reported reproduction path and verify the observable outcome; do not infer a fix from a vague label alone.
-- Use `uv run pytest` for backend checks. Use `pnpm lint` from `frontend/` for frontend linting when the Node runtime is available.
+- Use `./dev.ps1 test` for backend checks and the wrapped `pnpm lint` command from `frontend/`. Keep generated artifacts outside the synced checkout; see `.cursor/rules/external-build-artifacts.mdc`.
 - Keep final updates brief: changed files, validation performed, and any remaining blocker.
 
 ## Canonical working directory

@@ -40,7 +40,7 @@ Defects fixed during the audit: empty single-cell neighbour lists; nested-hole c
 Commands and observed results:
 
 ```text
-uv run pytest tests/test_cfd_mesh_inspection.py tests/test_openfoam_worker.py -q
+./dev.ps1 test tests/test_cfd_mesh_inspection.py tests/test_openfoam_worker.py -q
 51 passed (one existing Starlette/httpx deprecation warning)
 
 cd frontend

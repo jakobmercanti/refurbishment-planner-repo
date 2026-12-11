@@ -3,6 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+if (!process.env.RENOVATION_FIT_RUNTIME_ROOT || frontendRoot !== join(process.env.RENOVATION_FIT_RUNTIME_ROOT, "frontend"))
+  throw new Error("Use pnpm dev/build to prepare browser binaries outside the source checkout.");
+
 const packageDist = join(frontendRoot, "node_modules", "occt-import-js", "dist");
 const publicRuntime = join(frontendRoot, "public", "vendor", "occt-import-js");
 const runtimeFiles = [

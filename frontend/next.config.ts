@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
+const runtimeRoot = path.resolve(import.meta.dirname, "..");
+if (process.env.RENOVATION_FIT_RUNTIME_ROOT !== runtimeRoot) {
+  throw new Error("Use pnpm dev/build/start so generated files stay in the local workspace outside the source checkout.");
+}
+
 const localNetworkOrigins = Object.values(networkInterfaces())
   .flat()
   .filter((address) => address?.family === "IPv4" && !address.internal)

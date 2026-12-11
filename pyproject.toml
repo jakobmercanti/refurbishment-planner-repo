@@ -32,8 +32,10 @@ dev = [
 addopts = "-ra --strict-markers"
 testpaths = ["tests"]
 pythonpath = ["."]
+cache_dir = "~/.cache/renovation-fit/pytest"
 
 [tool.ruff]
+cache-dir = "~/.cache/renovation-fit/ruff"
 line-length = 120
 target-version = "py312"
 
@@ -42,6 +44,7 @@ select = ["E", "F", "I", "B", "UP", "RUF"]
 ignore = ["RUF001"]
 
 [tool.mypy]
+cache_dir = "~/.cache/renovation-fit/mypy"
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]

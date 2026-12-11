@@ -1,4 +1,5 @@
 {
+  // Run pnpm deploy from frontend: this config and its assets are prepared outside the synced source.
   "$schema": "../frontend/node_modules/wrangler/config-schema.json",
   "name": "freefloorplan3d-planner-test",
   "account_id": "e7b15d4071cac7e990eee39776523c4f",

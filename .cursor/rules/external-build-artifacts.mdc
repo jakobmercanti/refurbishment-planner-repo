@@ -1,0 +1,18 @@
+---
+description: Keep generated artifacts out of the synced source checkout
+alwaysApply: true
+---
+
+- The Google Drive checkout is the authoritative source. Edit and commit there.
+- Run frontend/site commands through their `pnpm dev/build/test/deploy` scripts.
+  They execute in a disposable local workspace, not inside the synced checkout.
+- Use `./dev.ps1 test`, `./dev.ps1 python`, `./dev.ps1 ruff` and `./dev.ps1 mypy`
+  for Python commands; use the normal `start-local.cmd` launcher for the app.
+- Resolve output paths with `node scripts/local-workspace.mjs paths`.
+- Keep caches, screenshots, logs, test scratch files, release copies, exports and
+  generated workers under that external workspace. Never create `.local-logs/`,
+  `.next/`, `out/`, `.pnpm-store/`, `.uv-cache/` or copied checkouts in source.
+- Installed dependencies may be reused. Authored public assets, current local
+  databases, user catalogue assets and local settings are not disposable caches.
+- Do not edit generated local source copies or copy their build output back into
+  Google Drive. Only deliberate edits to actual source/assets belong there.

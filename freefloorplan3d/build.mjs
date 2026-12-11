@@ -1,9 +1,16 @@
-import {mkdir,readFile,writeFile,readdir,copyFile} from 'node:fs/promises';
+import { resolve as localResolve, relative as localRelative, isAbsolute as localAbsolute } from 'node:path';
+const localWorkspace = process.env.RENOVATION_FIT_RUNTIME_ROOT;
+const localLocation = localWorkspace ? localRelative(localWorkspace, localResolve('.')) : '..';
+if (!localWorkspace || localLocation === '..' || localLocation.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) || localAbsolute(localLocation)) {
+  throw new Error('Use pnpm build/test/dev so generated files stay outside the source checkout.');
+}
+import {mkdir,readFile,writeFile,readdir,copyFile,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {pages,origin} from './site.mjs';
 const out=new URL('./dist/',import.meta.url);
+await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 const site=pages();
 const files={};

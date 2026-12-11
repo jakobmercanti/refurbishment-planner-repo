@@ -11,7 +11,7 @@ htmlcov/
 .env*.local
 *.FCStd
 cad/output/
-frontend/node_modules/
+node_modules/
 frontend/public/vendor/occt-import-js/
 frontend/.next/
 frontend/out/

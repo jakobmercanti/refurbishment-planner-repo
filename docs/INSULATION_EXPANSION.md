@@ -32,7 +32,7 @@ file ID `1qd2fygqvt_Zxv3VD7nf5kDIB_gx3Sc84`, read 21 October 2026.
   preparation is `PreparationOnlyProvider`. OpenFOAM is **not connected**.
   Thermal Apply/export must not manufacture a run or silently produce an
   executable energy case from the current settings-only adapter.
-- Verification uses `uv run pytest`, frontend unit/persistence suites,
+- Verification uses `./dev.ps1 test`, frontend unit/persistence suites,
   production static export and the existing Playwright browser harness. It can
   exercise actual local Python calculations behind intercepted transport.
 

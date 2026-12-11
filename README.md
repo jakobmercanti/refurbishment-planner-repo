@@ -66,7 +66,7 @@ Keep the application running on the computer, then open the **Open on same Wi-Fi
 
 The frontend securely proxies engineering requests to the backend on the computer, so port 8000 does not need to be exposed to the network. If the page does not open, allow Node.js through Windows Firewall for private networks and confirm that both devices are connected to the same Wi-Fi.
 
-The launcher starts the frontend and backend in the background. If either one is already running, it leaves that service running and uses it. If a different application is occupying port 8000, the launcher identifies the owning process instead of starting a second backend that cannot bind. Startup logs are saved in `.local-logs`; a failed backend start also prints its recent error output directly in the terminal.
+The launcher starts the frontend and backend in the background. If either one is already running, it leaves that service running and uses it. If a different application is occupying port 8000, the launcher identifies the owning process instead of starting a second backend that cannot bind. Startup logs are saved in the external local workspace (`node scripts/local-workspace.mjs paths`); a failed backend start also prints its recent error output directly in the terminal.
 
 ### Stop or restart
 
@@ -105,7 +105,7 @@ sign-in is blocked on plain-HTTP Wi-Fi/LAN addresses to protect passwords.
 
 ```powershell
 uv sync
-uv run pytest
+./dev.ps1 test
 uv run uvicorn backend.app.main:app --reload
 ```
 
@@ -120,7 +120,7 @@ pnpm dev
 Generate the demonstration CAD model with an installed FreeCAD command line:
 
 ```powershell
-uv run python -m cad.generator --demo cad/output/l_shaped_bathroom.FCStd
+./dev.ps1 python -m cad.generator --demo cad/output/l_shaped_bathroom.FCStd
 ```
 
 The internal authoritative unit is always millimetres. See `docs/UNITS.md` and
@@ -139,3 +139,12 @@ the current Load window is replace-only. Normal project saves include the electr
 schedule documentation.
 
 Developer checks and compatibility boundaries are documented in [Code maintenance](docs/CODE_MAINTENANCE.md).
+
+### Generated files stay local
+
+Use the normal launcher and the frontend/site `pnpm` scripts. They keep builds,
+logs, screenshots and temporary data outside Google Drive. For Python tooling,
+use `./dev.ps1 test`, `./dev.ps1 python`, `./dev.ps1 ruff` or `./dev.ps1 mypy`.
+Run `node scripts/local-workspace.mjs paths` for the local directories; source
+edits remain in this checkout and dev-mode hot reload copies them locally.
+See [local disk usage](docs/CODE_MAINTENANCE.md#local-disk-usage).
