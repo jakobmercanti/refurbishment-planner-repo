@@ -6,6 +6,7 @@ import {
   terminalJob,
   prepareWorkerSubmission,
   workerInput,
+  workerClientRevision,
 } from "../lib/climoptixJobs";
 import {
   cfdScenarioSchema,
@@ -277,7 +278,7 @@ test("study rows show only the worker's current-phase progress, never a syntheti
   job.progress = null;
   const complete = renderToStaticMarkup(createElement(ClimoptixStudies, props));
   assert.doesNotMatch(complete, /aria-valuenow=/);
-  assert.match(complete, /progress not reported/);
+  assert.doesNotMatch(complete, /progress not reported|Completed · 100%/);
   assert.doesNotMatch(complete, /awaiting phase progress/);
 
   props.entries = {};
@@ -288,8 +289,8 @@ test("study rows show only the worker's current-phase progress, never a syntheti
   assert.doesNotMatch(draft, /indeterminate|cfx-batch|cfx-study-heading/);
   assert.doesNotMatch(draft, /Preparation only|Select for batch/);
   assert.match(draft, /<button(?=[^>]*aria-label="Mesh Office airflow")(?=[^>]*disabled="")[^>]*>/);
-  assert.match(draft, /<button(?=[^>]*aria-label="Run Office airflow")(?=[^>]*disabled="")[^>]*>/);
-  assert.match(draft, new RegExp(`aria-describedby="cfx-study-status-${scenario.id}"`));
+  assert.match(draft, /<button(?=[^>]*aria-label="Run: pending · Office airflow")(?=[^>]*disabled="")[^>]*>/);
+  assert.match(draft, new RegExp(`aria-describedby="cfx-study-status-${scenario.id}[ "]`));
 });
 
 test("worker submissions pin inputs before awaiting preflight and fail closed on non-exportable geometry", async () => {
@@ -401,8 +402,8 @@ test("thermal worker handoffs preserve authoritative hashes but omit histories a
     );
     assert.equal(
       request.clientRevision,
-      revision,
-      "Slim snapshots must not change the physical revision",
+      await workerClientRevision(project, scenario),
+      "The revision must describe the normalized native handoff, not the omitted solar preview",
     );
     assert.equal(request.scenario.thermalSnapshots, undefined);
     assert.deepEqual(request.thermalApplication, {
@@ -411,10 +412,10 @@ test("thermal worker handoffs preserve authoritative hashes but omit histories a
       createdAt: "2026-10-23T12:00:00Z",
     });
     assert.equal((request.project as typeof project).cfdScenarios, undefined);
-    assert.deepEqual(
-      request.scenario.thermalEnvelope,
-      scenario.thermalEnvelope,
-    );
+    assert.equal(request.scenario.thermalEnvelope, undefined);
+    const checked = realPreparation({ project: request.project, scenario: request.scenario, clientRevision: request.clientRevision });
+    assert.equal(request.sourceHash, checked.validation.sourceHash);
+    assert.equal(request.configurationHash, checked.validation.configurationHash);
     assert.equal(
       scenario.thermalSnapshots.length,
       1,

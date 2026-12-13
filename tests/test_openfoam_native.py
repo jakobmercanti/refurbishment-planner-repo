@@ -121,3 +121,30 @@ def test_restored_defaults_mesh_and_converge_with_optional_strong_jet(tmp_path, 
     result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
     print("restored defaults native acceptance:", result["convergence"], result["conservation"], flush=True)
     assert result["accepted"]
+
+
+@pytest.mark.parametrize("shape", ["triangle", "rotated", "sloping-office"])
+def test_fresh_defaults_converge_on_simple_non_axis_aligned_geometry(tmp_path, shape):
+    import math
+
+    request = fixture()
+    if shape == "sloping-office":
+        from geometry.climoptix_models import Scenario
+        from scripts.audit_climoptix import example_projects
+
+        request.project = example_projects()[shape]
+        request.scenario = Scenario.model_validate(request.project["cfdScenarios"][0])
+        request.studyId = request.scenario.id
+    else:
+        points = ([(0, 0), (2000, 0), (1000, 2000)] if shape == "triangle"
+                  else [(0, 0), (2000, 0), (2000, 1000), (0, 1000)])
+        angle = math.radians(27) if shape == "rotated" else 0
+        request.project["rooms"][0]["vertices"] = [{"x": x * math.cos(angle) - y * math.sin(angle),
+                                                     "y": x * math.sin(angle) + y * math.cos(angle)} for x, y in points]
+    request.scenario = default_setup(request.project, request.scenario, request.clientRevision)
+    report = PreparationOnlyProvider().validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    result = execute(tmp_path / "case", request, validate_submission(request), lambda *_: None, lambda: False)
+    print(shape, result["mesh"]["cells"], result["convergence"], result["conservation"], flush=True)
+    assert result["accepted"] and result["mesh"]["finiteVolumeQualityPassed"]

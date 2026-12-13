@@ -29,8 +29,9 @@ In Ubuntu:
 
 ```bash
 source /usr/lib/openfoam/openfoam2312/etc/bashrc
-cd '/mnt/c/Users/Dell/Documents/ChatGPT/Online refurbishment planner'
+cd '/mnt/c/Users/Dell/Jakob Drive/P1 - Consultancy/P2 - Renovation site/source code'
 export PYTHONPATH=.
+export PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 ```
@@ -95,7 +96,9 @@ maximum child-process RSS was 108,840 KiB. These are measurements of this local
 
 The retained result is
 `/home/climoptix/.local/share/climoptix/runtime-acceptance-20261027-2/runtime-acceptance.json`.
-Windows-side evidence is in `.local-logs/native-adjoint-*`.
+Keep new Windows-side evidence under the external workspace returned by
+`node scripts/local-workspace.mjs paths`; generated logs and native cases must
+not be stored inside the Google Drive source checkout.
 
 ## Regression checks
 

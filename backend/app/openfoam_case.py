@@ -9,8 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Sequence
-from itertools import product
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -22,7 +20,8 @@ from backend.app.climoptix_api import PreparationRequest, prepare
 from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_mesh_settings import mesh_quality_controls, snap_controls
 from backend.app.openfoam_numerics import convection_scheme
-from geometry.climoptix_models import MAX_SAMPLING_PLANES, Contract, Id, MeshRecipe, Scenario
+from geometry.climoptix_mesh import background_grid
+from geometry.climoptix_models import MAX_SAMPLING_PLANES, Contract, Id, Scenario
 from geometry.climoptix_workflow import sampling_planes
 
 Hash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -121,9 +120,24 @@ def validate_submission(request: Submission, *, max_cpu: int | None = None) -> d
             raise ValueError("Vents require full open area, unit discharge, normal flow and no recirculation pair.")
     report = prepare(PreparationRequest(project=request.project, scenario=s, clientRevision=request.clientRevision))
     if report["validation"]["errors"] or not report["surface"]["exportable"]:
-        raise ValueError("Authoritative geometry/preflight blocks execution. Resolve the study diagnostics.")
+        issues = [f"{d['group']}: {d['message']}" for d in report["diagnostics"] if d["severity"] == "error"]
+        raise ValueError("Authoritative geometry/preflight blocks execution. " +
+                         ("; ".join(issues[:3]) or "No closed exportable air boundary. Review Domain."))
     if any(report["validation"][key] != getattr(request, key) for key in ("sourceHash", "configurationHash")):
         raise ValueError("Stale source/configuration fingerprint. Validate the current study again.")
+    if request.operation == "run" and not any(
+        patch["kind"] in ("supply", "extract") or patch["boundary"]["flow"]["type"] in ("pressure", "opening")
+        for patch in report["patches"]
+    ):
+        raise ValueError("This ventilation worker needs an airflow boundary before running. "
+                         "Open Bounds > Objects to add a Supply and a pressure Extract. "
+                         "Mesh-only checks remain available.")
+    balance = report["flowBalance"]
+    supply, extract = balance["supplyM3S"], balance["extractM3S"]
+    if (request.operation == "run" and not balance["pressurePath"] and max(supply, extract) > 0
+        and abs(supply - extract) / max(supply, extract) > 1e-6):
+        raise ValueError("Fixed supply and extract flows cannot balance without a pressure/opening boundary. "
+                         "Open Bounds > Objects to balance the flows or add a pressure outlet before running.")
     if len(report["surface"]["triangles"]) > 100000:
         raise ValueError("Canonical surface exceeds the worker triangle limit.")
     if report["domain"].get("slabVoids"):
@@ -145,25 +159,6 @@ def validate_submission(request: Submission, *, max_cpu: int | None = None) -> d
     for override in s.assetOverrides:
         if override.temperatureK is not None:
             raise ValueError("Fixed-temperature objects require a thermal solver adapter.")
-    domain = PreparationOnlyProvider().prepare_geometry(request.project, s)
-    for probe in s.outputs.probesMm:
-        if not any(
-            room.id in domain.included
-            and room.air.contains(Point(probe[0], probe[1]))
-            and room.base < probe[2] < room.top(probe[0], probe[1])
-            for room in domain.regions
-        ):
-            raise ValueError("Every probe must be strictly inside the selected canonical air volume.")
-        if any(
-            obj["mode"] == "solidProxy"
-            and obj.get("verticesMm")
-            and all(
-                min(v[i] for v in obj["verticesMm"]) <= probe[i] <= max(v[i] for v in obj["verticesMm"])
-                for i in range(3)
-            )
-            for obj in report["objects"]
-        ):
-            raise ValueError("A probe intersects a conservative solid-object bound. Move it into free air.")
     return report
 
 
@@ -220,41 +215,6 @@ def interior_point(report: dict[str, Any], request: Submission) -> list[float]:
             ):
                 return p
     raise ValueError("Cannot find a conservative interior mesh seed outside solid objects.")
-
-
-def background_grid(bounds_mm: Sequence[Sequence[float]], mesh: MeshRecipe) -> tuple[list[list[float]], list[int]]:
-    """Fit the checked domain bounds in grid coordinates, with two cells of padding per side."""
-    origin = mesh.originMm
-    angles = (*(mesh.alignmentXYDeg or (0, 0)), mesh.alignmentDeg)
-    rotations = [(math.cos(math.radians(angle)), math.sin(math.radians(angle))) for angle in angles]
-
-    def rotate(point: Sequence[float], *, inverse: bool = False) -> list[float]:
-        result = list(point)
-        for axis in (range(2, -1, -1) if inverse else range(3)):
-            cosine, sine = rotations[axis]
-            if inverse:
-                sine = -sine
-            u, v = (axis + 1) % 3, (axis + 2) % 3
-            result[u], result[v] = cosine * result[u] - sine * result[v], sine * result[u] + cosine * result[v]
-        return result
-
-    corners = [rotate([coord - origin[i] for i, coord in enumerate(point)], inverse=True)
-               for point in product(*zip(*bounds_mm, strict=True))]
-    base = mesh.baseCellMm
-
-    def cell_index(value: float) -> float:
-        index = value / base
-        nearest = round(index)
-        return nearest if abs(nearest - index) < 1e-9 else index
-
-    low = [math.floor(cell_index(min(axis))) - 2 for axis in zip(*corners, strict=True)]
-    high = [math.ceil(cell_index(max(axis))) + 2 for axis in zip(*corners, strict=True)]
-    counts = [b - a for a, b in zip(low, high, strict=True)]
-    local = ([x * base, y * base, z * base] for z in (low[2], high[2])
-             for y in (low[1], high[1]) for x in (low[0], high[0]))
-    vertices = [[coord + origin[i] for i, coord in enumerate(rotate(point))] for point in local]
-    # OpenFOAM hexahedron vertex winding.
-    return [vertices[i] for i in (0, 1, 3, 2, 4, 5, 7, 6)], counts
 
 
 def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dict[str, Any]:
@@ -497,7 +457,8 @@ def compile_case(root: Path, request: Submission, report: dict[str, Any]) -> dic
         "system/fvSchemes",
         f"ddtSchemes {{default steadyState;}} gradSchemes {{default {gradient};}} "
         f"divSchemes {{default none; div(phi,U) {convection}; div(phi,k) bounded Gauss upwind; "
-        "div(phi,epsilon) bounded Gauss upwind; div(phi,omega) bounded Gauss upwind; div((nuEff*dev2(T(grad(U))))) Gauss linear;} "
+        "div(phi,epsilon) bounded Gauss upwind; div(phi,omega) bounded Gauss upwind; "
+        "div((nuEff*dev2(T(grad(U))))) Gauss linear;} "
         "laplacianSchemes {default Gauss linear corrected;} interpolationSchemes {default linear;} "
         "snGradSchemes {default corrected;} wallDist {method meshWave;}",
     )

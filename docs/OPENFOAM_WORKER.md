@@ -207,3 +207,53 @@ Never print raw Railway config/variable dumps: shared secrets may be included.
 Filter inside the command before returning output. A prior configuration dump
 was reported to the user; recommended credential rotation remains separate from
 this worker connection and must not unexpectedly disrupt existing services.
+
+
+## Readiness and settings safeguards
+
+Preparation is not evidence of a successful volume mesh or converged flow. The
+readiness header distinguishes fresh geometry checks from worker settings that
+block a run. Review details link to the affected settings, including diagnostics
+without an individual object. Outdated findings are hidden while checks refresh;
+definite local preflight rejections can be superseded by validated edits. Unknown
+network dispatches keep their recovery journal and cannot be cleared as though
+no job was submitted.
+
+The preparation service and native compiler use `geometry/climoptix_mesh.py` for
+the padded, rotated background grid. The hard budget includes this entire grid,
+not just air volume divided by nominal cell volume. `backgroundCells` is an
+exact pre-refinement count; final refined cells and memory remain estimates
+until the native mesh is checked. Over-budget grids and invalid probes are
+reported before submission, with a repair location.
+
+A prescribed net flow with no pressure/opening path has no compatible steady
+incompressible mass balance. Its preparation warning blocks solver submission
+on both client and worker when relative mismatch exceeds 1e-6, independently of
+the looser *measured result* acceptance tolerance. A sealed case without any airflow boundary is also rejected as an unsupported
+native ventilation run, before the worker would wait for nonexistent flux telemetry.
+Geometry preparation and mesh-only work remain available while the flow path is being designed. No flow
+or geometry is silently corrected.
+
+Missing snap settings now use 30 displacement iterations and a 50 mm search
+parameter (two minimum-cell lengths for the default 25 mm minimum). Existing
+explicit values are retained; unusually small saved search/iteration settings
+raise a review warning. Search tolerance is a local-edge search factor after
+conversion; it is not a certified maximum displacement. The OpenCFD snapping
+controls are documented at https://doc.openfoam.com/2306/tools/pre-processing/mesh/generation/snappyhexmesh/snapping/.
+Snapping and strict quality controls remain shared with the settings export.
+
+Explicit slice counts from 1 to 250 survive parsing and duplication, matching
+the backend contract; missing counts still default to 15. Duplication preserves
+sampling choices. Explicit per-floor insulation choices, including Existing
+Building (`null`), are not overwritten by the active shared scenario.
+
+Regression coverage is in `tests/test_cfd_readiness.py`,
+`frontend/tests/cfdReadiness.test.mts`, and
+`frontend/tests/browser/cfdValidationRecovery.browser.mts`. Native acceptance in
+`tests/test_openfoam_native.py` also covers non-grid-aligned rooms, level-1/2
+refinement interfaces, offset ports, strong floor jets, triangular and rotated
+rooms, and sloped roofs. Run it with explicit `CFD_RUN_NATIVE_TESTS=1` in the
+supported Linux OpenCFD v2312 environment before releasing numerical changes.
+All enabled models must still pass strict mesh, final initial-residual and
+measured flux-conservation checks. Passing these fixtures does not guarantee a
+steady solution for arbitrary geometry/forcing or establish mesh independence.

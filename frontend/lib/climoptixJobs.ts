@@ -36,6 +36,8 @@ export const workerJobSchema = z.object({
 });
 export type CFDWorkerJob = z.infer<typeof workerJobSchema>;
 export type CFDOperation = "mesh" | "run";
+/** Definitive local rejection before dispatch; fresh validated edits can supersede it. */
+export class CFDValidationError extends Error {}
 export interface CFDSubmission {
   contractVersion: 1;
   dialect: "OpenCFD-v2312";
@@ -68,7 +70,7 @@ export interface CFDWorkerAdapter {
     simulationQuota?: { remaining: number };
   };
   configurationIssue?(scenario: CFDScenario): string | undefined;
-  reportIssue?(report: CFDReport): string | undefined;
+  reportIssue?(report: CFDReport, operation?: CFDOperation): string | undefined;
   submit(request: CFDSubmission, signal: AbortSignal): Promise<unknown>;
   status(jobId: string, signal: AbortSignal): Promise<unknown>;
   list?(projectId: string, signal: AbortSignal): Promise<CFDWorkerJob[]>;
@@ -139,7 +141,7 @@ export async function prepareWorkerSubmission(
 ): Promise<CFDSubmission> {
   signal.throwIfAborted();
   const configurationIssue = workerConfigurationIssue(project, scenario, adapter, operation);
-  if (configurationIssue) throw new Error(configurationIssue);
+  if (configurationIssue) throw new CFDValidationError(configurationIssue);
   scenario = resolveHvacScenario(project, scenario);
   const applied = scenario.thermalSnapshots?.[0];
   const thermalApplication = applied
@@ -168,10 +170,10 @@ export async function prepareWorkerSubmission(
   signal.throwIfAborted();
   if (report.validation.errors || !report.surface.exportable) {
     const issue = report.diagnostics.find(diagnostic => diagnostic.severity === "error");
-    throw new Error("Preflight blocked this submission. " + (issue?.message ?? "Review the geometry checks."));
+    throw new CFDValidationError("Preflight blocked this submission. " + (issue?.message ?? "Review the geometry checks."));
   }
-  const reportIssue = adapter?.reportIssue?.(report);
-  if (reportIssue) throw new Error(reportIssue);
+  const reportIssue = adapter?.reportIssue?.(report, operation);
+  if (reportIssue) throw new CFDValidationError(reportIssue);
   return {
     contractVersion: 1,
     dialect: "OpenCFD-v2312",

@@ -36,7 +36,7 @@ test("legacy studies default to named slice settings and duplication is independ
       y: { enabled: true, count: 1 },
     },
   );
-  assert.equal(planes.length, 6);
+  assert.equal(planes.length, 18);
   assert.deepEqual(planes[0], {
     id: "slice_x_001",
     axis: "X",
@@ -46,7 +46,7 @@ test("legacy studies default to named slice settings and duplication is independ
   assert.equal(samplingPlanes(null, s.postProcessing).length, 0);
   const copy = duplicateCFDScenario(s);
   copy.postProcessing.z.count = 7;
-  assert.equal(s.postProcessing.z.count, 3);
+  assert.equal(s.postProcessing.z.count, 15);
   assert.notEqual(
     await preparationRevision(preparationInput(p, s)),
     await preparationRevision(preparationInput(p, copy)),

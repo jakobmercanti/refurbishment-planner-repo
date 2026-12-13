@@ -45,6 +45,7 @@ def thermal_fixture(two=False):
     s.physics.energy = True
     s.thermalEnvelope = ThermalSetup.model_validate(
         {
+            "sunEnabled": True,
             "location": {
                 "name": "Offline London fixture",
                 "latitude": 51.5,
@@ -414,7 +415,7 @@ def test_distinct_roof_planes_and_flat_attic_is_not_solar_exposed(kind):
     p["building"]["roof"]["ceilingMode"] = "FLAT"
     result = calculate(p, s)
     assert not result.validation.previewReady
-    assert all(f.exposure == "adjacent" and f.incidentWm2 is None for f in result.surfaces if f.category == "roof")
+    assert all(f.exposure == "adjacent" and f.incidentWm2 == 0 for f in result.surfaces if f.category == "roof")
 
 
 def test_split_wall_assemblies_and_unknown_segment_not_silently_reassigned():
@@ -636,3 +637,18 @@ def test_source_only_heat_does_not_claim_an_airflow_obstruction():
     result = calculate(p, s)
     assert result.preview.internalGainsW == 0
     assert not any("retained as an airflow obstruction" in warning for warning in result.validation.warnings)
+
+
+def test_disabled_solar_keeps_forcing_off_and_enabling_it_revalidates_bad_components():
+    p, s = thermal_fixture()
+    s.thermalEnvelope.sunEnabled = False
+    s.thermalEnvelope.weather.solarMode = "components"
+    s.thermalEnvelope.weather.dniWm2 = 500
+    s.thermalEnvelope.weather.dhiWm2 = 100
+    s.thermalEnvelope.weather.ghiWm2 = 100
+    s.thermalEnvelope.groundAlbedo = .2
+    off = calculate(p, s)
+    assert off.validation.previewReady and all(value == 0 for value in off.cardinalIrradianceWm2.values())
+    s.thermalEnvelope.sunEnabled = True
+    on = calculate(p, s)
+    assert not on.validation.previewReady and any("inconsistent" in error for error in on.validation.errors)

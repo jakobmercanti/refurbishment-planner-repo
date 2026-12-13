@@ -35,8 +35,8 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
     if (!issuesRequest) return;
     document.getElementById(`${prefix}-warnings`)?.focus({ preventScroll: true });
   }, [issuesRequest, prefix]);
-  const diagnostics = report?.diagnostics.filter(d =>
-    !(workerConnected && d.code === "preparation-only") && (severity === "all" || d.severity === severity)) ?? [];
+  const diagnostics = !stale ? report?.diagnostics.filter(d =>
+    !(workerConnected && d.code === "preparation-only") && (severity === "all" || d.severity === severity)) ?? [] : [];
   const save = (kind: "zip" | "summary") => {
     if (!report || stale || blocked) return;
     try {
@@ -53,7 +53,7 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
             event.preventDefault();
             const at = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : (index + (event.key === "ArrowLeft" ? TABS.length - 1 : 1)) % TABS.length;
             setTab(TABS[at][0]); document.getElementById(`${prefix}-${TABS[at][0]}`)?.focus();
-          }}>{title}{id === "warnings" && report ? ` (${report.diagnostics.filter(d => d.severity !== "info").length})` : ""}</button>)}
+          }}>{title}{id === "warnings" && report && !stale ? ` (${report.diagnostics.filter(d => d.severity !== "info").length})` : ""}</button>)}
       </div>
       <WindowHelpButton title="Simulation review and transfer" steps={[
         { heading: "Checks and exports", text: "Checks refresh after committed edits. Use Refresh checks to retry. JSON transfers editable simulation settings; Import creates a separate simulation. Preparation ZIP and preflight exports are handoffs, not runnable OpenFOAM cases or computed results. Stale reports cannot be exported as current preparation." },
@@ -100,11 +100,11 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
             <strong>{d.severity === "error" ? "Blocking" : d.severity === "warning" ? "Warning" : "Info"} · {d.group}{copy.label && ` · ${copy.label}`}</strong>
             <p>{message}</p>
           </div>
-          {d.objectId && <button aria-label={copy.label ? `Inspect ${copy.label}` : "Inspect settings"} data-field-help={`${message} ${nextStep}`} onClick={() => { clearHighlight(); onInspect(d.objectId!, d.group); }}>Inspect</button>}
+          <button aria-label={copy.label ? `Inspect ${copy.label}` : `Inspect ${d.group} settings`} data-field-help={`${message} ${nextStep}`} onClick={() => { clearHighlight(); onInspect(d.objectId ?? d.group, d.group); }}>Inspect</button>
           {nextStepId && <span id={nextStepId} hidden>{nextStep}</span>}
         </article>;
       })}
-      {!report ? <p>No validation report yet.</p> : !diagnostics.length ? <p>No diagnostics for this filter.</p> : null}
+      {!report ? <p>No validation report yet.</p> : !stale && !diagnostics.length ? <p>No diagnostics for this filter.</p> : null}
       </details>
     </section>
     <section role="tabpanel" id={`${prefix}-panel-transfer`} aria-labelledby={`${prefix}-transfer`} hidden={tab !== "transfer"}>

@@ -7,6 +7,7 @@ import { readPendingCFD, savePendingCFD, removePendingCFD } from "@/lib/cfdSubmi
 import { CFDWorkerError } from "@/lib/railwayCFDWorker";
 import {
   checkedWorkerJob,
+  CFDValidationError,
   prepareWorkerSubmission,
   terminalJob,
   workerClientRevision,
@@ -262,7 +263,7 @@ export function useCFDJobs(
             live.archived ||
             workerInput(latest.current.project, live) !== input)
         )
-          throw new Error(
+          throw new CFDValidationError(
             "Setup changed before submission. Select the updated study and submit again.",
           );
         // Persist BEFORE sending: access checks can unmount the entire workspace
@@ -289,7 +290,7 @@ export function useCFDJobs(
         // Validation and quota/queue rejections never enqueue a job. Neither
         // should leave a permanent "unknown submission" recovery journal.
         // A proxy timeout (503), however, can still hide an accepted job.
-        const rejected = error instanceof CFDWorkerError && [422, 429].includes(error.status);
+        const rejected = error instanceof CFDValidationError || error instanceof CFDWorkerError && [422, 429].includes(error.status);
         if (error instanceof CFDWorkerError && error.status === 429 && error.message.startsWith("Free tier limit reached:")) {
           limitReached = true;
         }
@@ -303,7 +304,7 @@ export function useCFDJobs(
             submissionId: rejected ? undefined : submissionId,
             operation,
             dispatched: unresolved.current.has(study.id),
-            validationRejected: error instanceof CFDWorkerError && error.status === 422,
+            validationRejected: error instanceof CFDValidationError || error instanceof CFDWorkerError && error.status === 422,
             error:
               error instanceof Error
                 ? error.message

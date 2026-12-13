@@ -317,12 +317,14 @@ class MeshRecipe(Contract):
     maxCellMm: CellLength = 400
     originMm: Vector = (0, 0, 0)
     alignmentDeg: float = Field(default=0, ge=-360, le=360)
-    alignmentXYDeg: tuple[GridAngle, GridAngle] | None = Field(default=None, exclude_if=lambda angles: not angles or not any(angles))
+    alignmentXYDeg: tuple[GridAngle, GridAngle] | None = Field(
+        default=None, exclude_if=lambda angles: not angles or not any(angles)
+    )
     targetCells: int = Field(default=100000, ge=1, le=1000000000)
     maxCells: int = Field(default=500000, ge=1, le=1000000000)
     geometryToleranceMm: float = Field(default=0.01, gt=0, le=1)
     smallFeatureMm: Positive = 5
-    snapToleranceMm: Positive = 2
+    snapToleranceMm: Positive = 50
     ventCellMm: Positive = 25
     jetCellMm: Positive = 50
     openingCellMm: Positive = 50
@@ -332,7 +334,7 @@ class MeshRecipe(Contract):
     refinements: list[Refinement] = Field(default_factory=list, max_length=200)
     layers: Layers = Field(default_factory=Layers)
     featureAngleDeg: float = Field(default=30, gt=0, lt=180)
-    snapIterations: int = Field(default=5, ge=1, le=100)
+    snapIterations: int = Field(default=30, ge=1, le=100)
     maxNonOrthogonality: float = Field(default=65, gt=0, lt=90)
     maxSkewness: Positive = 4
     maxAspectRatio: Positive = 100

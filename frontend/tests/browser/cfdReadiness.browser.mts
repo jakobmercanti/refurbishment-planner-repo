@@ -26,6 +26,7 @@ test("compact CFD diagnostics highlight a vent and thermal surface without chang
       { severity: "warning", code: "test-vent", message: "Check the supply clearance.", repair: "Move it away from the corner.", group: "vents", objectId: "test-vent-id" },
       { severity: "warning", code: "test-floor", message: "Check the floor U-value.", repair: "Review floor construction.", group: "boundaries", objectId: `${floor.id}:thermal:ground:floor` },
     );
+    report.validation.warnings += 2;
     await route.fulfill({ json: report });
   });
   const { page } = session, ui = page.locator(".cfx-workspace"), viewport = ui.locator(".cfx-viewport");
@@ -34,7 +35,7 @@ test("compact CFD diagnostics highlight a vent and thermal surface without chang
   const status = ui.getByLabel("Simulation readiness", { exact: true });
   assert.ok((await status.boundingBox()).width < 630);
   await status.getByRole("button", { name: "Review issues", exact: true }).click();
-  const warnings = ui.getByRole("tab", { name: "Warnings & checks", exact: true });
+  const warnings = ui.getByRole("tab", { name: "Review & warnings", exact: true });
   const vent = ui.locator(".cfx-diagnostic-row").filter({ hasText: "Check the supply clearance." });
   const floor = ui.locator(".cfx-diagnostic-row").filter({ hasText: "Check the floor U-value." });
   assert.ok((await vent.boundingBox()).height < 100);
@@ -63,7 +64,7 @@ test("clicking a measured CFD face opens its boundary editor", async t => {
   const ui = page.locator(".cfx-workspace");
   await eventually(() => ui.getAttribute("data-preparation-state"), state => state === "checked");
   await ui.getByRole("button", { name: "Hide Simulation setup", exact: true }).click();
-  const canvas = ui.locator(".cfx-viewport canvas");
+  const canvas = ui.locator(".cfx-viewport canvas[data-engine]");
   await canvas.waitFor();
   const box = await canvas.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -76,31 +77,34 @@ test('shared invalid-input feedback stays singular when returning to Thermal and
   const session = await harness.session(cfdProject()); t.after(() => session.close());
   const { page, saved } = session;
   let thermalResponses = 0;
-  await session.context.route('**/climoptix/thermal-envelope', async route => {
-    await route.fulfill({ json: realThermal(route.request().postDataJSON(), false) }); thermalResponses++;
+  await session.context.route('**/climoptix/thermal-preview', async route => {
+    await route.fulfill({ json: realThermal(route.request().postDataJSON(), true) }); thermalResponses++;
   });
   await page.getByRole('combobox', { name: 'Workspace', exact: true }).selectOption('CLIMOPTIX');
   const ui = page.locator('.cfx-workspace');
   await eventually(() => ui.getAttribute('data-preparation-state'), state => state === 'checked');
   await cfdWindow(ui, 'Thermal Envelope & Solar Conditions');
-  await ui.getByRole('region', { name: 'Thermal envelope setup', exact: true }).waitFor();
+  await ui.getByRole('button', { name: 'Enable sun exposure', exact: true }).waitFor();
   assert.ok(await ui.getByRole('tab', { name: 'Conditions', exact: true }).isVisible(), 'Boundary navigation remains available while the independent thermal editor is open');
   const thermalTabs = ui.getByRole("tablist", { name: "Boundary setup", exact: true }).filter({ visible: true });
   const [conditions, thermal] = await Promise.all((await thermalTabs.getByRole("tab").all()).map(tab => tab.boundingBox()));
-  assert.equal(conditions.width, thermal.width);
+  assert.ok(Math.abs(conditions.width - thermal.width) < 1, "Equal-width tabs may differ by subpixel rounding");
   assert.ok(conditions.width > 120);
+  const enableSun = ui.getByRole('button', { name: 'Enable sun exposure', exact: true });
+  if (await enableSun.count()) await enableSun.click();
   await eventually(() => thermalResponses, count => count > 0);
   await cfdWindow(ui, 'Physics');
   const density = ui.getByRole('spinbutton', { name: 'Air density (kg/m³)', exact: true });
   await density.fill('1000'); await density.press('Enter');
-  const invalid = ui.getByRole('alert').filter({ hasText: 'Changes not applied' });
+  const invalid = ui.locator('.cfx-input-failure[role=alert]');
   await invalid.waitFor(); assert.equal(await invalid.count(), 1);
+  assert.match(await invalid.innerText(), /Review the setup before continuing/);
   await cfdWindow(ui, 'Thermal Envelope & Solar Conditions');
   await invalid.waitFor(); assert.equal(await invalid.count(), 1);
   assert.equal((await saved()).cfdScenarios[0].physics.densityKgM3, 1.204);
   await ui.getByRole('button', { name: 'Review issues', exact: true }).click();
-  const warnings = ui.getByRole('tab', { name: 'Warnings & checks', exact: true });
+  const warnings = ui.getByRole('tab', { name: 'Review & warnings', exact: true });
   assert.equal(await warnings.getAttribute('aria-selected'), 'true');
   await ui.getByRole('button', { name: 'Keep saved values', exact: true }).click();
-  assert.equal(await ui.getByRole('alert').filter({ hasText: 'Changes not applied' }).count(), 0);
+  assert.equal(await ui.locator('.cfx-input-failure[role=alert]').count(), 0);
 });

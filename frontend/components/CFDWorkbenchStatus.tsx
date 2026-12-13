@@ -10,7 +10,7 @@ export function CFDWorkbenchStatus({ checking, stale, report, failure, runIssue,
   onDismissFailure?: () => void;
 }) {
   const errors = report?.validation.errors ?? 0, warnings = report?.validation.warnings ?? 0;
-  const label = failure ? "Changes need attention" : limitReached ? "Simulation limit reached" : checking ? "Checking current setup…" : stale ? "Checks out of date" : errors
+  const label = failure ? "Changes need attention" : limitReached ? "Simulation limit reached" : checking ? "Checking current setup…" : stale ? "Checks out of date" : runIssue ? "Run settings need attention" : errors
     ? `${errors} blocking ${errors === 1 ? "issue" : "issues"}` : report?.surface.exportable ? "Geometry ready" : "Domain not ready";
   return <section className={`cfx-workbench-status${failure || runIssue || !stale && errors ? " has-issues" : ""}`} aria-label="Simulation readiness">
     <div><strong role="status">{label}</strong>{failure && showFailure ? <div className="cfx-input-failure" role="alert"><small>Review the setup before continuing.</small>

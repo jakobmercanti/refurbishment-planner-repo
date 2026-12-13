@@ -314,6 +314,8 @@ test("preparation strips unrelated private layouts and rejects incomplete or inc
       (r) => (r.surface.closed = false),
       (r) => (r.validation.clientRevision = "b".repeat(64)),
       (r) => (r.provider.canRun = true),
+      (r) => r.validation.errors++,
+      (r) => r.validation.warnings++,
     ]) {
       reply = structuredClone(report);
       mutate(reply);

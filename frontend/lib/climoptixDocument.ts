@@ -4,7 +4,7 @@ import { adjointStudiesSchema } from "./cfdAdjointDocument";
 import { sharedBoundaryInputsSchema } from "./sharedBoundaryDocument";
 
 export const MAX_SAMPLING_PLANES = 250;
-export const MIN_SAMPLING_PLANES = 10;
+export const MIN_SAMPLING_PLANES = 1;
 const DEFAULT_SAMPLING_PLANE_COUNT = 15;
 
 const id = z.string().regex(/^[\w:-]{1,150}$/),
@@ -333,7 +333,7 @@ const meshRecipeSchema = z
     maxCells: z.int().min(1).max(1e9).default(500000),
     geometryToleranceMm: finite.gt(0).max(1).default(0.01),
     smallFeatureMm: positive.default(5),
-    snapToleranceMm: positive.default(2),
+    snapToleranceMm: positive.default(50),
     ventCellMm: positive.default(25),
     jetCellMm: positive.default(50),
     openingCellMm: positive.default(50),
@@ -343,7 +343,7 @@ const meshRecipeSchema = z
     refinements: z.array(refinementSchema).max(200).default([]),
     layers: layersSchema,
     featureAngleDeg: finite.gt(0).lt(180).default(30),
-    snapIterations: z.int().min(1).max(100).default(5),
+    snapIterations: z.int().min(1).max(100).default(30),
     maxNonOrthogonality: finite.gt(0).lt(90).default(65),
     maxSkewness: positive.default(4),
     maxAspectRatio: positive.default(100),
@@ -402,7 +402,6 @@ const sliceStackSchema = z
   .object({
     enabled: z.boolean().default(false),
     count: z.int().min(1).max(MAX_SAMPLING_PLANES)
-      .transform(count => count < MIN_SAMPLING_PLANES ? DEFAULT_SAMPLING_PLANE_COUNT : count)
       .default(DEFAULT_SAMPLING_PLANE_COUNT),
   })
   .strict();
@@ -546,7 +545,6 @@ export function duplicateCFDScenario(s: CFDScenario): CFDScenario {
     updatedAt: now,
     archived: false,
     validation: null,
-    postProcessing: postProcessingSchema.parse(defaultSamplingPlanes()),
   };
 }
 /** Upgrade only the flow model; preserve explicit mesh, solver and device choices. */

@@ -119,8 +119,10 @@ export function resolveHvacScenario(project: ProjectDocument, scenario: CFDScena
   const thermalEnvelope = scenario.thermalEnvelope && {
     ...scenario.thermalEnvelope,
     insulationScenarios: Object.fromEntries(projectFloors(project).map(floor =>
-      [floor.id, floor.content.energyLayout?.scenarios.some(s => s.scenarioId === scenario.id)
-        ? scenario.id : floor.content.energyLayout?.activeScenarioId ?? null])),
+      [floor.id, Object.hasOwn(scenario.thermalEnvelope!.insulationScenarios, floor.id)
+        ? scenario.thermalEnvelope!.insulationScenarios[floor.id]
+        : floor.content.energyLayout?.scenarios.some(s => s.scenarioId === scenario.id)
+          ? scenario.id : floor.content.energyLayout?.activeScenarioId ?? null])),
   };
   const linked = {
     ...scenario, thermalEnvelope, vents: resolveHvacVents(project, scenario),

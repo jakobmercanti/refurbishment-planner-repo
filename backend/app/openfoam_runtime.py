@@ -149,7 +149,8 @@ def extended_mesh_diagnostics(text: str, cells: int) -> dict[str, Any]:
     count = int(concavity[1])
     return {"extendedCheck": "concavityWarning", "concaveCells": count,
             "warnings": [f"Extended face-plane check flagged {count} concave cells. "
-                         "Native topology and configured solver-quality checks passed. Review the mesh before interpreting results."]}
+                         "Native topology and configured solver-quality checks passed. "
+                         "Review the mesh before interpreting results."]}
 
 
 def convergence(text: str, target: float, turbulent: str, *, max_iterations: int | None = None) -> dict[str, Any]:
@@ -239,7 +240,8 @@ def execute(
         if k.startswith(("FOAM", "WM_", "MPI", "OPAL"))
         or k in ("PATH", "LD_LIBRARY_PATH", "HOME", "USER", "LANG", "LC_ALL")
     }
-    environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+    # The exec helper must not create bytecode inside the synced source checkout.
+    environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
     # Single-container MPI: avoid shared-memory transports/PMIx datastore sizing
     # against the host's (rather than the container's) memory topology.
     environment.update(OMPI_MCA_btl="self,tcp", OMPI_MCA_pml="ob1", PMIX_MCA_gds="hash", MALLOC_ARENA_MAX="2")

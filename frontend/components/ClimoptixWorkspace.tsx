@@ -287,6 +287,8 @@ export function ClimoptixWorkspace({
     },
   });
   const { report: activeReport, revision, busy, stale, error: preparationError, refresh: refreshPreparation } = preparation;
+  const reportConfigurationIssue = activeReport && !stale && !currentJob?.dispatched
+    ? workerAdapter?.reportIssue?.(activeReport) : undefined;
   const thermal = useCFDThermal({ active, open: thermalOpen && !!scenario?.thermalEnvelope?.sunEnabled && activeTab === "boundaries" && boundsTab === "thermal",
     apiUrl, project, scenario, scenarios, input, revision });
   const { report: thermalReport, busy: thermalBusy, error: thermalError, stale: thermalStale } = thermal;
@@ -687,7 +689,7 @@ export function ClimoptixWorkspace({
       : undefined;
     if (objectId && scenario) {
       const target = diagnosticTarget(objectId, scenario, activeReport);
-      selectObject(device ? `vent:${objectId}` : target?.refinementId ? `refinement:${target.refinementId}` : target?.patchIds?.[0] ?? objectId);
+      selectObject(device ? `vent:${objectId}` : target?.refinementId ? `refinement:${target.refinementId}` : target?.patchIds?.[0] ?? (target ? objectId : null));
     }
     if (group === "boundaries" && objectId && scenario) {
       const id = diagnosticTarget(objectId, scenario, activeReport)?.patchIds?.[0] ?? objectId;
@@ -700,7 +702,12 @@ export function ClimoptixWorkspace({
       openPhase("equipment");
       return;
     }
-    if (group === "solver") {
+    if (group === "outputs") {
+      openPhase("solver");
+      setSimulationTab("post");
+      return;
+    }
+    if (group === "solver" || group === "resources") {
       openPhase("solver");
       setSimulationTab("run");
       return;
@@ -1091,7 +1098,7 @@ export function ClimoptixWorkspace({
               {shownTab === "results" && scenario && <h2>{`Results · ${scenario.name}`}</h2>}
               {scenario ? <CFDWorkbenchStatus checking={busy} stale={stale} report={activeReport} failure={error || preparationError}
                 limitReached={runShowsLimit}
-                runIssue={currentJob?.error || runWorkerIssue || runConfigurationIssue}
+                runIssue={currentJob?.error || runWorkerIssue || runConfigurationIssue || reportConfigurationIssue}
                 showFailure onIssues={() => reviewIssues()}
                 onDismissFailure={() => { setError(""); setEditorReset(v => v + 1); }} /> :
                 <h2>{CFD_WINDOWS.find(item => item.id === shownTab)?.tab}</h2>}
@@ -1353,7 +1360,7 @@ export function ClimoptixWorkspace({
                         }
                       mesh={<CFDMeshInspectionPanel inspection={meshInspection} onOpenDiagnostics={() => openJobMonitor(scenario.id)} onOpenMeshSetup={() => { meshInspection.exit(); openPhase("mesh"); }}/>}
                       view={resultsView} onViewChange={setResultsView}
-                      review={<ClimoptixReview openingNames={openingNames} key={`${scenario.id}:${issuesRequest}`} workerConnected={!!workerAdapter?.capabilities.connected} scenario={scenario} report={activeReport} revision={revision} stale={stale} blocked={!!error} issuesRequest={issuesRequest} submissionError={shownTab === "results" && resultsView === "review" ? currentJob?.error : undefined} configurationIssue={runConfigurationIssue} workerIssue={runWorkerIssue} onAirflowCopy={runConfigurationIssue && canCopyToAirflow(scenario) ? () => createAirflowCopy(scenario) : undefined}
+                      review={<ClimoptixReview openingNames={openingNames} key={`${scenario.id}:${issuesRequest}`} workerConnected={!!workerAdapter?.capabilities.connected} scenario={scenario} report={activeReport} revision={revision} stale={stale} blocked={!!error} issuesRequest={issuesRequest} submissionError={shownTab === "results" && resultsView === "review" ? currentJob?.error : undefined} configurationIssue={runConfigurationIssue || reportConfigurationIssue} workerIssue={runWorkerIssue} onAirflowCopy={runConfigurationIssue && canCopyToAirflow(scenario) ? () => createAirflowCopy(scenario) : undefined}
                       preparationIssue={error || preparationError} onChange={change} onImport={file => void importScenario(file)} onExport={exportScenario} onError={setError}
                       onRefresh={() => refreshPreparation()} onInspect={jump} onHighlight={setHighlightedDiagnostic} />}
                       key={`${scenario.id}:${jobs[scenario.id]?.job?.id??"external"}:${currentVTKFile?.token??"none"}`}

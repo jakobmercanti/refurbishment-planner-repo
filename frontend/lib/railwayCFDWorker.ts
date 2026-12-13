@@ -10,7 +10,7 @@ import { matchesLocalStorageAccount } from "./localDatabase";
 import { workerTelemetrySchema } from "./cfdWorkerTelemetry";
 import { sliceDataSchema, sliceManifestSchema, type SliceRequest } from "./cfdSlices";
 import { meshMetadataSchema, readMeshGeometry, type MeshSection } from "./cfdMeshInspection";
-import { checkedWorkerJob, workerJobSchema, type CFDSubmission, type CFDWorkerAdapter, type CFDWorkerJob } from "./climoptixJobs";
+import { checkedWorkerJob, workerJobSchema, type CFDOperation, type CFDSubmission, type CFDWorkerAdapter, type CFDWorkerJob } from "./climoptixJobs";
 
 export const workerCapabilitiesSchema = z.object({
   connected: z.boolean(), mesh: z.boolean(), run: z.boolean(), reason: z.string().max(2000), namespace: z.uuid(),
@@ -89,7 +89,14 @@ export async function workerJSON(base: string, path: string, signal: AbortSignal
   return JSON.parse(new TextDecoder().decode(await workerRequest(base, path, signal, body)));
 }
 
-function nativeReportIssue(report: CFDReport) {
+function nativeReportIssue(report: CFDReport, operation: CFDOperation = "run") {
+  if (operation === "run" && !report.patches.some(patch => ["supply", "extract"].includes(patch.kind)
+      || ["pressure", "opening"].includes(patch.boundary.flow.type)))
+    return "This ventilation worker needs an airflow boundary. Open Bounds > Objects to add a Supply and a pressure Extract before running. Mesh-only checks remain available.";
+  const { supplyM3S: supply, extractM3S: extract, pressurePath } = report.flowBalance;
+  if (operation === "run" && !pressurePath && Math.max(supply, extract) > 0
+      && Math.abs(supply - extract) / Math.max(supply, extract) > 1e-6)
+    return "Fixed supply and extract flows cannot balance. Open Bounds > Objects to balance the flows or add a pressure outlet before running.";
   if (report.surface.triangles.length > 100000 || report.domain.slabVoids.length) return "The prepared geometry exceeds this worker’s surface capabilities. Review the domain or use a compatible solver.";
   if (report.patches.some(({ kind, boundary: b }) => b.thermal.type !== "adiabatic" || b.roughnessM || b.scalarType !== "zeroFlux" ||
     (!["supply", "extract"].includes(kind) && ["velocity", "volumeFlow", "massFlow"].includes(b.flow.type))))

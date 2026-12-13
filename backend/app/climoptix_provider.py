@@ -18,6 +18,7 @@ from geometry.climoptix_domain import (
     measurement,
     source_geometry,
 )
+from geometry.climoptix_mesh import background_grid
 from geometry.climoptix_models import (
     Boundary,
     Diagnostic,
@@ -642,6 +643,17 @@ def _resolve_boundaries(
                "Review the boundary group and remove or reassign this surface.", pid)
 
 
+def probe_problem(probe: tuple[float, float, float], domain: Domain, objects: list[dict[str, Any]]) -> str | None:
+    if not any(room.id in domain.included and room.air.contains(Point(probe[:2]))
+               and room.base < probe[2] < room.top(*probe[:2]) for room in domain.regions):
+        return "Every probe must be strictly inside the selected canonical room air volume."
+    if any(obj["mode"] == "solidProxy" and obj.get("verticesMm") and all(
+        min(v[i] for v in obj["verticesMm"]) <= probe[i] <= max(v[i] for v in obj["verticesMm"])
+        for i in range(3)) for obj in objects):
+        return "A probe intersects a conservative solid-object bound. Move it into free air."
+    return None
+
+
 class PreparationOnlyProvider:
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities()
@@ -739,7 +751,8 @@ class PreparationOnlyProvider:
             if scenario.mesh.ventCellMm > short_mm / 4:
                 _issue(domain.diagnostics, "warning", "mesh", "vent-resolution",
                        f"{spec.name}: fewer than four target cells across the opening.",
-                       f"Review vent refinement; a cell target of {short_mm / 4:.6g} mm or smaller resolves four cells across it.", spec.id)
+                       f"Review vent refinement; a cell target of {short_mm / 4:.6g} mm or smaller "
+                       "resolves four cells across it.", spec.id)
             speed = prepared.get("meanVelocityMS")
             if scenario.physics.turbulence != "laminar" or prepared["role"] != "supply" or speed is None:
                 continue
@@ -749,22 +762,24 @@ class PreparationOnlyProvider:
             if reynolds >= 4000:
                 _issue(domain.diagnostics, "warning", "physics", "laminar-inlet-reynolds",
                        f"{spec.name}: Laminar selected with estimated inlet Reynolds number {reynolds:.3g}.",
-                       "Review the laminar assumption for this jet. New ventilation defaults use k-epsilon; a steady solution is not guaranteed for every flow.", spec.id)
+                       "Review the laminar assumption for this jet. New ventilation defaults use k-epsilon; "
+                       "a steady solution is not guaranteed for every flow.", spec.id)
         supply = sum(v["volumeFlowM3S"] or 0 for v in vents if v["role"] == "supply")
         extract = sum(v["volumeFlowM3S"] or 0 for v in vents if v["role"] == "extract")
         pressure = any(p["boundary"]["flow"]["type"] in ("pressure", "opening") for p in patches.values())
         if (
             not pressure
             and max(supply, extract) > 0
-            and abs(supply - extract) / max(supply, extract) > scenario.physics.numerics.balanceTolerance
+            and abs(supply - extract) / max(supply, extract) > 1e-6
         ):
             _issue(
                 domain.diagnostics,
                 "warning",
                 "vents",
                 "flow-imbalance",
-                "Specified supply and extract flows are imbalanced without a pressure/opening boundary.",
-                "Balance flows or provide a physically justified pressure path.",
+                "Fixed supply and extract flows cannot balance without a pressure/opening boundary.",
+                "Balance the specified volume flows or provide a physically justified pressure outlet. "
+                "The result acceptance tolerance cannot compensate for a net source in incompressible flow.",
             )
         if scenario.physics.energy is False and any(o["heatW"] > 0 for o in objects):
             _issue(
@@ -839,6 +854,12 @@ class PreparationOnlyProvider:
                     f"{output} output requires its transport equation.",
                     "Enable the equation or deselect this output.",
                 )
+        if scenario.mesh.snapToleranceMm / scenario.mesh.minCellMm < .5 or scenario.mesh.snapIterations < 10:
+            _issue(domain.diagnostics, "warning", "mesh", "snap-settings-review",
+                   "The saved snap search or iteration budget is small; surface fitting may fail.",
+                   "Review Snap tolerance and snapping iterations in Mesh settings. New defaults use a search "
+                   "of two minimum-cell lengths and 30 displacement iterations. Existing explicit settings "
+                   "are preserved; the search radius is not a certified maximum vertex displacement.")
         solid_ids = {obj["id"] for obj in objects if obj["mode"] == "solidProxy"}
         for name in ("ventCellMm", "jetCellMm", "openingCellMm", "objectCellMm", "wakeCellMm", "wallCellMm"):
             if not scenario.mesh.minCellMm <= getattr(scenario.mesh, name) <= scenario.mesh.maxCellMm:
@@ -904,26 +925,12 @@ class PreparationOnlyProvider:
                     f"Slice field {field} requires its transport equation.",
                     "Enable the equation or deselect the field.",
                 )
-        for probe in scenario.outputs.probesMm:
-            if not any(
-                r.id in domain.included and r.air.covers(Point(probe[:2])) and r.base <= probe[2] <= r.top(*probe[:2])
-                for r in domain.regions
-            ):
-                in_void = any(
-                    {v["lower"], v["upper"]} <= domain.included
-                    and v["polygon"].covers(Point(probe[:2]))
-                    and v["bottom"] <= probe[2] <= v["top"]
-                    for v in domain.floor_voids
-                )
-                if not in_void:
-                    _issue(
-                        domain.diagnostics,
-                        "warning",
-                        "outputs",
-                        "probe-outside-room-core",
-                        "A probe is outside the included room cores (it may be in a passage reveal).",
-                        "Review its millimetre coordinates against the air skin before future solver submission.",
-                    )
+        for index, probe in enumerate(scenario.outputs.probesMm):
+            problem = probe_problem(probe, domain, objects)
+            if problem:
+                _issue(domain.diagnostics, "error", "outputs", "invalid-probe",
+                       f"Probe {index + 1}: {problem}",
+                       "Open Solver > Post > Probes. Place the probe away from walls and solid objects, or delete it.")
         if scenario.physics.mode == "transient" and scenario.physics.numerics.coupling != "PIMPLE":
             _issue(
                 domain.diagnostics,
@@ -944,6 +951,19 @@ class PreparationOnlyProvider:
             )
         volume = float(skin["volumeM3"])
         recipe = self.prepare_mesh_recipe(scenario, volume)
+        vertices = skin["verticesMm"]
+        bounds = ([[min(p[i] for p in vertices) for i in range(3)],
+                   [max(p[i] for p in vertices) for i in range(3)]] if vertices else None)
+        if bounds:
+            _, counts = background_grid(bounds, scenario.mesh)
+            background_cells = math.prod(counts)
+            recipe["estimate"]["backgroundCells"] = background_cells
+            if background_cells > scenario.mesh.maxCells:
+                _issue(domain.diagnostics, "error", "mesh", "background-cell-budget",
+                       f"The padded background grid needs {background_cells:,} cells, exceeding the "
+                       f"{scenario.mesh.maxCells:,} cell budget before refinement.",
+                       "Increase Base Cell in Mesh settings or reduce the domain. Padding and the full "
+                       "bounding box count toward this limit, including empty space outside the rooms.")
         if recipe["estimate"]["baseCells"] > scenario.mesh.maxCells:
             _issue(
                 domain.diagnostics,
@@ -1024,12 +1044,6 @@ class PreparationOnlyProvider:
             for r in domain.regions
             if r.ceiling
         ]
-        vertices = skin["verticesMm"]
-        bounds = (
-            [[min(p[i] for p in vertices) for i in range(3)], [max(p[i] for p in vertices) for i in range(3)]]
-            if vertices
-            else None
-        )
         return {
             **({"sharedBoundaryAudit": shared_audit} if shared_audit is not None else {}),
             "schemaVersion": 1,

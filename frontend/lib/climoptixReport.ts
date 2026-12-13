@@ -176,6 +176,7 @@ const reportSchema = z
         kind: z.literal("meshIntent"),
         estimate: z.object({
           baseCells: finite.nonnegative(),
+          backgroundCells: finite.nonnegative().optional(),
           rangeCells: z.tuple([finite, finite]),
           memoryRangeGb: z.tuple([finite, finite]),
           disclaimer: z.string(),
@@ -209,6 +210,9 @@ export function parseCFDReport(raw: unknown, clientRevision: string): CFDReport 
     throw new Error("Preparation revision does not match the current request.");
   const patches = new Map(result.patches.map(p => [p.id, p]));
   const unique = (items: { id: string }[]) => new Set(items.map(item => item.id)).size === items.length;
+  if (result.validation.errors !== result.diagnostics.filter(d => d.severity === "error").length ||
+      result.validation.warnings !== result.diagnostics.filter(d => d.severity === "warning").length)
+    throw new Error("Preparation returned inconsistent diagnostic counts. Refresh checks.");
   if (!unique(result.patches) || !unique(result.objects) || !unique(result.vents) ||
       result.surface.triangles.some(t => t.some(i => i >= result.surface.verticesMm.length)) ||
       result.surface.triangles.length !== result.surface.trianglePatches.length ||
