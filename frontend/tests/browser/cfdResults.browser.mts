@@ -243,7 +243,9 @@ test('complete native log download is independent of the loaded prefix and old f
   project.cfdScenarios[0].physics.turbulence='laminar';
   const previous=structuredClone(project.cfdScenarios[0]);
   const job={id:jobId,studyId,clientRevision:'c'.repeat(64),phase:'Failed',operation:'run',progress:null,message:'Steady residual target not reached.'};
-  const completeLog='x'.repeat(1024**2+17)+'\nTime = 2000\nEnd\n';
+  const residualLog = [1,2000].map(step=>`Time = ${step}\n`+['Ux','Uy','Uz','p'].map(field=>
+    `smoothSolver: Solving for ${field}, Initial residual = 0.003, Final residual = 0.000001, No Iterations 2`).join('\n')).join('\n');
+  const completeLog=residualLog+'\n'+'x'.repeat(1024**2+17)+'\nTime = 2000\nEnd\n';
   const {page,ui,saved}=await open(t,project,async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(path.endsWith('/capabilities'))return route.fulfill({json:caps});
@@ -255,12 +257,27 @@ test('complete native log download is independent of the loaded prefix and old f
     }
     if(path.endsWith('/result'))return route.fulfill({json:{jobId,studyId,clientRevision:job.clientRevision,
       sourceHash:'b'.repeat(64),configurationHash:'d'.repeat(64),pressureUnit:'m2/s2',accepted:false,artifacts:[],turbulence:'laminar',
-      convergence:{converged:false,target:1e-4,finalIteration:2000,finalInitialResiduals:{Ux:.003,p:.02}}}});
+      convergence:{converged:false,target:1e-4,finalIteration:2000,turbulence:'laminar',finalInitialResiduals:{Ux:.003,p:.02},finalLinearResiduals:{Ux:1e-6,p:1e-7}}}});
     return route.fulfill({json:job});
   });
   await cfdWindow(ui,'Convergence monitor');
   await ui.getByText(/Above the 1.0e-4 target: Ux, p/).waitFor();
   await ui.getByText(/Laminar flow was selected/).waitFor();
+  assert.match(await ui.locator('.cfx-residual-evidence').innerText(),/Final equation residual/);
+  assert.match(await ui.locator('.cfx-residual-evidence').innerText(),/2.00e-2/);
+  assert.match(await ui.locator('.cfx-residual-evidence').innerText(),/1.00e-7/);
+  assert.match(await ui.locator('.cfx-worker-monitor .cfx-job-progress').innerText(),/^Not converged/);
+  const chooser=ui.getByRole('combobox',{name:'Residuals to display',exact:true});
+  await chooser.waitFor();
+  for(const field of ['Ux','Uy','Uz','p'])assert.equal(await chooser.locator(`option[value="${field}"]`).innerText(),`✓ ${field}`);
+  assert.equal(await ui.locator('.cfx-residual-target').count(),4);
+  await chooser.selectOption('Ux');assert.equal(await ui.getByRole('img',{name:/Residual graph/}).count(),3);
+  assert.equal(await chooser.locator('option[value="Ux"]').innerText(),'Ux');
+  await chooser.selectOption('Ux');assert.equal(await ui.getByRole('img',{name:/Residual graph/}).count(),4);
+  await ui.getByRole('combobox',{name:'Residual measure',exact:true}).selectOption('final');
+  assert.equal(await ui.locator('.cfx-residual-target').count(),0);
+  await ui.getByRole('combobox',{name:'Residual measure',exact:true}).selectOption('initial');
+  assert.equal(await ui.locator('.cfx-residual-target').count(),4);
   const pending=page.waitForEvent('download');
   await ui.getByRole('button',{name:'Download worker log',exact:true}).click();
   assert.equal(await readFile(await (await pending).path(),'utf8'),completeLog);

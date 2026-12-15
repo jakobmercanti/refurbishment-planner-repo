@@ -216,7 +216,9 @@ def test_invalid_native_residuals_cannot_be_accepted_or_written_as_json_infinity
     ('', 'allowed@example.com', True, 200),
     ('', '', True, 403),
 ])
-def test_public_workspace_capabilities_require_verified_account(tmp_path, monkeypatch, allowed, email, confirmed, status):
+def test_public_workspace_capabilities_require_verified_account(
+    tmp_path, monkeypatch, allowed, email, confirmed, status
+):
     monkeypatch.setenv('CFD_ALLOWED_EMAIL', allowed)
     owner = VerifiedUser(uuid4(), email, confirmed)
     def verify(self, token, **kwargs):
@@ -312,7 +314,8 @@ def test_clear_results_is_scoped_retryable_and_keeps_completion_accounting(tmp_p
         assert client.get('/climoptix/worker/jobs', params={'projectId': data['projectId']}).json() == []
         assert client.get(f"/climoptix/worker/jobs/{job['id']}/logs").status_code == 404
         assert client.get(f"/climoptix/worker/jobs/{job['id']}/artifacts/native-case").status_code == 404
-        assert client.get(f"/climoptix/worker/jobs/{job['id']}/slices", params={'projectId': data['projectId']}).status_code == 410
+        response = client.get(f"/climoptix/worker/jobs/{job['id']}/slices", params={'projectId': data['projectId']})
+        assert response.status_code == 410
     assert store.submit(owner, request)['phase'] == 'Stale'
     assert store.quota(owner)['completed'] == 1
 
@@ -337,3 +340,28 @@ def test_rotated_orthogonal_grid_is_exported_around_the_measured_building(tmp_pa
     assert sum(a * b for a, b in zip(axes[0], axes[1], strict=True)) == pytest.approx(0, abs=1e-8)
     compile_case(tmp_path / 'case', request, report)
     assert 'vertices (' in (tmp_path / 'case/system/blockMeshDict').read_text()
+
+
+def test_reported_laminar_plateau_is_not_confused_with_small_final_equation_residuals():
+    # Last outer iteration from the supplied December 15 failure, without case paths or owner data.
+    text = """Time = 2000
+smoothSolver: Solving for Ux, Initial residual = 0.002561849192, Final residual = 2.06033142e-05
+smoothSolver: Solving for Uy, Initial residual = 0.002229007589, Final residual = 1.622910734e-05
+smoothSolver: Solving for Uz, Initial residual = 0.002854458058, Final residual = 1.722160147e-05
+GAMG: Solving for p, Initial residual = 0.01464021424, Final residual = 4.485062578e-05
+GAMG: Solving for p, Initial residual = 0.0002834101399, Final residual = 1.575190387e-06
+GAMG: Solving for p, Initial residual = 1.301226228e-05, Final residual = 1.118878167e-07
+End
+"""
+    result = convergence(text, 1e-4, "laminar", max_iterations=2000)
+    assert not result["converged"] and result["budgetExhausted"]
+    assert result["aboveTarget"] == ["Ux", "Uy", "Uz", "p"]
+    assert result["finalInitialResiduals"]["p"] == pytest.approx(.01464021424)
+    assert result["finalLinearResiduals"]["p"] == pytest.approx(1.118878167e-7)
+    assert all(value < 1e-4 for value in result["finalLinearResiduals"].values())
+
+
+@pytest.mark.parametrize("value", ["1e999", "-0.01", "nan", "inf"])
+def test_invalid_final_equation_residuals_cannot_be_published_as_finite_evidence(value):
+    with pytest.raises(ValueError, match="final linear residual"):
+        convergence(f"Time = 1\nSolving for Ux, Initial residual = .01, Final residual = {value}", 1e-4, "laminar")

@@ -65,3 +65,23 @@ test('meshing Time headings are not counted as solver iterations',()=>{
   const log='Time = 0\nCreating mesh\nTime = 1\nSolving for p, Initial residual = .1, Final residual = .01\nTime = 2\nSolving for p, Initial residual = .05, Final residual = .005\n';
   assert.deepEqual(parseResidualLog(log).samples.map(sample=>sample.iteration),[1,2]);
 });
+
+
+test('native convergence targets are drawn on initial residual panels and residual choices omit add/remove labels',()=>{
+  const samples=[{field:'Ux',time:2000,iteration:2000,initial:.00256,final:.0000206}];
+  const html=renderToStaticMarkup(createElement(ClimoptixConvergence,{target:1e-4,state:{samples,file:null,reading:false,error:'',truncated:false},onImport(){},onClear(){}}));
+  assert.match(html,/Target 1e-4/);
+  assert.match(html,/stroke-dasharray="5 4"/);
+  assert.match(html,/<option value="Ux">✓ Ux<\/option>/);
+  assert.doesNotMatch(html,/>✓ Remove|>Add Ux/);
+});
+
+test('unconverged native jobs are distinct from execution errors without inventing successful results',()=>{
+  const base={id:'job',studyId:'study',clientRevision:'a'.repeat(64),phase:'Failed',progress:null} as CFDWorkerJob;
+  const html=renderToStaticMarkup(createElement(CFDJobProgress,{name:'Office',job:{...base,message:'Steady residual target not reached. See Monitor.'}}));
+  assert.match(html,/Not converged/); assert.doesNotMatch(html,/Completed/);
+  const current=renderToStaticMarkup(createElement(CFDJobProgress,{name:'Office',job:{...base,message:'Steady convergence target not reached. Review the laminar flow model in Monitor.'}}));
+  assert.match(current,/Not converged/);assert.doesNotMatch(current,/Completed/);
+  const failed=renderToStaticMarkup(createElement(CFDJobProgress,{name:'Office',job:{...base,message:'checkMesh failed'}}));
+  assert.match(failed,/Failed/);assert.doesNotMatch(failed,/Not converged/);
+});

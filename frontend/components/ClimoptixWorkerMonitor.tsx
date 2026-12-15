@@ -100,6 +100,14 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhys
       <p>Steady convergence was not achieved{result.convergence.finalIteration != null ? ` at iteration ${result.convergence.finalIteration}` : ""}.
         {result.convergence.budgetExhausted ? " The iteration budget was exhausted." : ""}</p>
       {!!aboveTarget.length && <p>Above the {result.convergence.target?.toExponential(1)} target: {aboveTarget.join(", ")}.</p>}
+      {!!Object.keys(result.convergence.finalInitialResiduals ?? {}).length && <div className="cfx-residual-evidence">
+        <table><caption>Last outer iteration · {result.convergence.turbulence ?? result.turbulence ?? "submitted model"}</caption>
+          <thead><tr><th scope="col">Field</th><th scope="col">Initial residual</th><th scope="col">Final equation residual</th></tr></thead>
+          <tbody>{Object.entries(result.convergence.finalInitialResiduals ?? {}).map(([field, value]) => <tr key={field}>
+            <th scope="row">{field}</th><td>{value.toExponential(2)}</td><td>{result.convergence?.finalLinearResiduals?.[field]?.toExponential(2) ?? "Not retained"}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
       {!!result.convergence.missingFields?.length && <p>Missing native residuals: {result.convergence.missingFields.join(", ")}.</p>}
       {(result.convergence.turbulence ?? result.turbulence) === "laminar" && <>
         <p>Laminar flow was selected. Review this assumption for stronger ventilation jets; new ventilation defaults use k-epsilon.</p>
@@ -121,7 +129,7 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhys
     {noResult&&<p>No native result manifest was produced for this {phase.toLowerCase()} job. Available solver logs are shown below.</p>}
     </details>}
     <details open><summary>Convergence &amp; residuals</summary>
-    <ClimoptixConvergence name={name} workerSource={`Authenticated worker · job ${job.id}${older ? " · older setup: not the current configuration" : " · pinned setup revision"}`}
+    <ClimoptixConvergence name={name} target={result?.convergence?.target} workerSource={`Authenticated worker · job ${job.id}${older ? " · older setup: not the current configuration" : " · pinned setup revision"}`}
       state={{file:null, samples:log.samples, truncated:log.truncated, reading:false, error:""}} onImport={() => {}} onClear={() => {}} />
     </details><details open><summary>Worker telemetry</summary><CFDWorkerTelemetry data={telemetry} result={result} jobId={job.id}/></details>
     {result && <CFDResultFiles key={job.id} adapter={adapter} job={job} result={result} onVTK={onVTK}/>}

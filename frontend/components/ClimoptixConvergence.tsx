@@ -107,12 +107,14 @@ export function ClimoptixConvergence({
   onClear,
   name,
   workerSource,
+  target,
 }: {
   state?: ConvergenceLog;
   onImport: (file: File) => void;
   onClear: () => void;
   name?: string;
   workerSource?: string;
+  target?: number;
 }) {
   const [selectedFields, setSelectedFields] = useState<string[] | null>(null);
   const [metric, setMetric] = useState<"initial" | "final">("initial");
@@ -206,8 +208,8 @@ export function ClimoptixConvergence({
             const field=event.target.value;
             setSelectedFields(field==="all"?series.map(([name])=>name):field==="defaults"?null:activeFields.includes(field)?activeFields.filter(name=>name!==field):[...activeFields,field]);
           }}>
-            <option value="">Add or remove a residual graph…</option><option value="defaults">Restore default graphs · Ux, Uy, Uz, p</option><option value="all">Show all residual graphs</option>
-            {series.map(([field]) => <option key={field} value={field}>{activeFields.includes(field)?"✓ Remove":"Add"} {field}</option>)}
+            <option value="">Choose residual graphs…</option><option value="defaults">Restore default graphs · Ux, Uy, Uz, p</option><option value="all">Show all residual graphs</option>
+            {series.map(([field]) => <option key={field} value={field}>{activeFields.includes(field)?"✓ ":""}{field}</option>)}
           </select></label><label>Residual measure<select aria-label="Residual measure" value={metric} onChange={event=>setMetric(event.target.value as typeof metric)}><option value="initial">Initial residuals</option><option value="final">Final linear-solver residuals</option></select></label></div>
           <p className="cfx-caption">One initial value per field and outer step; final values use the last correction in that step. Zero values sit at the display floor 10⁻¹²; original logs are unchanged.</p>
           {!shown.length&&<p>No graphs selected. Add a residual from the dropdown.</p>}
@@ -235,6 +237,11 @@ export function ClimoptixConvergence({
                 </g>
               );
             })}
+            {metric === "initial" && target != null && Number.isFinite(target) && target >= 1e-12 && target < 1 && <g className="cfx-residual-target">
+              <line x1="47" x2={right} y1={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12}
+                y2={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12} stroke="currentColor" strokeDasharray="5 4" opacity=".7" />
+              <text x={right} y={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12 - 5} textAnchor="end" fill="currentColor" fontSize="11">Target {target.toExponential(0)}</text>
+            </g>}
             {shown.filter(([field])=>field===graphField).map(([field, data]) => {
               const i = series.findIndex(([name]) => name === field);
               const stride = Math.max(1, Math.ceil(data.length / 1000));

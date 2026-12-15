@@ -9,7 +9,7 @@ import { diagnosticCopy, diagnosticTarget } from "@/lib/climoptixDiagnostics";
 
 const TABS = [["warnings", "Review & warnings"], ["transfer", "Import / export"]] as const;
 
-export function ClimoptixReview({ scenario, report, revision, stale, blocked, onChange, onImport, onExport, onError, onRefresh, onInspect, onHighlight, openingNames, issuesRequest = 0, preparationIssue, submissionError, configurationIssue, workerIssue, onAirflowCopy, workerConnected=false }: {
+export function ClimoptixReview({ scenario, report, revision, stale, blocked, onChange, onImport, onExport, onError, onRefresh, onInspect, onHighlight, openingNames, issuesRequest = 0, preparationIssue, submissionError, configurationIssue, workerIssue, onAirflowCopy, onVentilationModel, workerConnected=false }: {
   scenario: CFDScenario; report: CFDReport | null; revision: string; stale: boolean; blocked: boolean;
   openingNames: ReadonlyMap<string, string>;
   onChange: (scenario: CFDScenario) => void; onImport: (file: File) => void; onExport: () => void;
@@ -21,6 +21,7 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
   configurationIssue?: string;
   workerIssue?: string;
   onAirflowCopy?: () => void;
+  onVentilationModel?: () => void;
   workerConnected?:boolean;
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("warnings");
@@ -101,6 +102,7 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
             <p>{message}</p>
           </div>
           <button aria-label={copy.label ? `Inspect ${copy.label}` : `Inspect ${d.group} settings`} data-field-help={`${message} ${nextStep}`} onClick={() => { clearHighlight(); onInspect(d.objectId ?? d.group, d.group); }}>Inspect</button>
+          {d.code === "laminar-inlet-reynolds" && onVentilationModel && <button onClick={onVentilationModel}>Use k-epsilon ventilation model</button>}
           {nextStepId && <span id={nextStepId} hidden>{nextStep}</span>}
         </article>;
       })}

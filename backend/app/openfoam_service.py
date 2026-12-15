@@ -211,12 +211,15 @@ class Store:
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute(f"SELECT 1 FROM jobs WHERE {matches} AND phase IN {ACTIVE_SQL} LIMIT 1", scope).fetchone():
-                raise HTTPException(409, "Wait for active jobs in the affected simulations to finish before deleting results.")
+                raise HTTPException(
+                    409, "Wait for active jobs in the affected simulations to finish before deleting results.")
             db.execute(f"UPDATE jobs SET expires=0 WHERE {matches} AND expires<>0", scope)
         self.cleanup()
         with self.connect() as db:
-            if db.execute(f"SELECT 1 FROM jobs WHERE {matches} AND expires=0 AND payload<>'' LIMIT 1", scope).fetchone():
-                raise HTTPException(503, "Results were hidden, but file deletion is still pending. Retry to finish clearing them.")
+            pending = db.execute(f"SELECT 1 FROM jobs WHERE {matches} AND expires=0 AND payload<>'' LIMIT 1", scope)
+            if pending.fetchone():
+                raise HTTPException(
+                    503, "Results were hidden, but file deletion is still pending. Retry to finish clearing them.")
 
     def cleanup(self):
         with self.connect() as db:
@@ -331,7 +334,8 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
                     message = (
                         "Checked mesh completed." if submission.operation == "mesh"
                         else "Solve converged and conservation checks passed." if result["accepted"]
-                        else "Steady residual target not reached. See Monitor for residuals and model settings."
+                        else "Steady convergence target not reached. Review the "
+                        + submission.scenario.physics.turbulence + " flow model in Monitor."
                         if not result.get("convergence", {}).get("converged")
                         else "Flow-balance target not reached. See Monitor for the measured fluxes."
                     )
@@ -545,9 +549,12 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
         return inspection(store, str(user.id), str(job_id), str(projectId), metadata_only=True)
 
     @app.get(prefix + "/jobs/{job_id}/mesh-geometry")
-    async def mesh_geometry(job_id: UUID, projectId: UUID, meshId: str, user: WorkerUser, request: Request, source: bool = False):
+    async def mesh_geometry(
+        job_id: UUID, projectId: UUID, meshId: str, user: WorkerUser, request: Request, source: bool = False
+    ):
         data = await inspection_response(request, lambda cancelled:
-            inspection(store, str(user.id), str(job_id), str(projectId), mesh_id=meshId, section_source=source, cancelled=cancelled))
+            inspection(store, str(user.id), str(job_id), str(projectId),
+                       mesh_id=meshId, section_source=source, cancelled=cancelled))
         return Response(data, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
     @app.post(prefix + "/mesh-section")

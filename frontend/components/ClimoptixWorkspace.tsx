@@ -182,7 +182,6 @@ export function ClimoptixWorkspace({
   const [clearing, setClearing] = useState<HTMLButtonElement | null>(null);
   const [cleaning, setCleaning] = useState<{id: string; opener: HTMLButtonElement} | null>(null);
   const [cleanBusy, setCleanBusy] = useState(false);
-  const [creating, setCreating] = useState<{ group?: string; studyId: string; opener: HTMLButtonElement } | null>(null);
   const [limitDialog, setLimitDialog] = useState<HTMLButtonElement | null>(null);
   const [resetting, setResetting] = useState(false);
   const defaultAbort = useRef<AbortController | null>(null);
@@ -301,10 +300,10 @@ export function ClimoptixWorkspace({
   }, [scenario, activeReport]);
   const setHvacGeometry = hvacContext?.setGeometryReport;
   useEffect(() => { if (active && activeReport && !stale) queueMicrotask(() => setHvacGeometry?.(activeReport)); }, [active, activeReport, stale, setHvacGeometry]);
-  const current = useRef({ project, scenarios, jobs, onChange });
+  const current = useRef({ project, scenarios, jobs, onChange, studyId: scenario?.id });
   useEffect(() => {
-    current.current = { project, scenarios, jobs, onChange };
-  }, [project, scenarios, jobs, onChange]);
+    current.current = { project, scenarios, jobs, onChange, studyId: scenario?.id };
+  }, [project, scenarios, jobs, onChange, scenario?.id]);
   const exportAbort = useRef<AbortController | null>(null);
   const importRead = useRef(0);
   useEffect(
@@ -367,15 +366,17 @@ export function ClimoptixWorkspace({
     setThermalMetric(setup.sunEnabled ? "solar" : "off");
     openPhase("thermal");
   };
-  const clearLoadedResults = () => {
-    setVTKFile(null);
-    setMainResult(null);
-    setMainResultLayers([]);
-    setMainResultField("");
-    setMainResultMetadata({ fields: [], error: "" });
-    setOnlyResultPlanes(false);
-    setMainResultVisible(true);
-    setSamplingPreviewStudy(null);
+  const clearLoadedResults = (studyIds?: readonly string[]) => {
+    const removed = (studyId: string) => !studyIds || studyIds.includes(studyId);
+    setVTKFile(file => file && removed(file.studyId) ? null : file);
+    setMainResult(layer => layer && removed(layer.studyId) ? null : layer);
+    setMainResultLayers(layers => layers.filter(layer => !removed(layer.studyId)));
+    const selectedStudyId = current.current.studyId;
+    if (!studyIds || selectedStudyId && removed(selectedStudyId)) {
+      setMainResultField(""); setMainResultMetadata({ fields: [], error: "" });
+      setOnlyResultPlanes(false); setMainResultVisible(true);
+    }
+    setSamplingPreviewStudy(id => id && removed(id) ? null : id);
   };
   const submitFromWorkspace = async (operation: CFDOperation, studies: CFDScenario[], opener: HTMLButtonElement) => {
     if (defaultAbort.current) return;
@@ -389,7 +390,7 @@ export function ClimoptixWorkspace({
       remoteWorker.refresh();
     }
   };
-  const applyDefaults = async (original: CFDScenario, adding = false, previousStudyId?: string) => {
+  const applyDefaults = async (original: CFDScenario, adding = false) => {
     if (defaultAbort.current || resetting) return;
     const controller = new AbortController(); defaultAbort.current = controller;
     setResetting(true); setError(""); setMessage("Checking measured geometry and preparing a starter ventilation setup…");
@@ -436,7 +437,7 @@ export function ClimoptixWorkspace({
         await prepareWorkerSubmission(apiUrl, candidate, stored, "run", controller.signal, undefined, workerAdapter);
         now = checkedCurrent();
       }
-      const affected = adding ? (previousStudyId ? [previousStudyId] : []) : restoring ? [restoring.id] : [];
+      const affected = !adding && restoring ? [restoring.id] : [];
       if (affected.some(id => { const entry = now.jobs[id]; return entry?.submitting || entry?.dispatched || (entry?.job && !terminalJob(entry.job)); }))
         throw new Error("Resolve the active or unknown worker submission before deleting results.");
       if (!adding) {
@@ -461,7 +462,7 @@ export function ClimoptixWorkspace({
       controller.signal.throwIfAborted();
       now = checkedCurrent();
       onChange(nextStudies(now.scenarios), true, undefined, scope);
-      clearLoadedResults();
+      if (restoring) clearLoadedResults([restoring.id]);
       setSelectedId(starter.id); setSelected(null); setVentEditor(null); setRefinementEditor(null); setPicking(null);
       setEditorReset(value => value + 1); openPhase("studies");
       setMessage(!adding && hasDesign ? "Default simulation settings restored. The shared HVAC design was kept." :
@@ -471,7 +472,7 @@ export function ClimoptixWorkspace({
     } catch (reason) { if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : "Default reset failed. Nothing was replaced."); setMessage(""); } }
     finally { if (defaultAbort.current === controller) { defaultAbort.current = null; setResetting(false); } }
   };
-  const add = (group?: string, previousStudyId?: string) => {
+  const add = (group?: string) => {
     if (scenarios.length >= 100) {
       setError(
         "A project supports up to 100 simulations. Export and delete an unused simulation to free a slot; archiving keeps it in the project.",
@@ -483,7 +484,7 @@ export function ClimoptixWorkspace({
     while (names.has(`simulation ${number}`)) number++;
     const s = newCFDScenario(project.projectId, `Simulation ${number}`);
     s.group = group ?? scenario?.group ?? simulationGroups(scenarios, project.cfdSimulationGroups)[0]?.name ?? "General";
-    void applyDefaults(s, true, previousStudyId);
+    void applyDefaults(s, true);
   };
   const exportScenario = () => {
     if (scenario)
@@ -1125,10 +1126,7 @@ export function ClimoptixWorkspace({
                 }}
                 onChange={change}
                 onOrder={(next, groups, copies) => { try { onChange(next, true, groups, undefined, copies); } catch (cause) { setError(hvacErrorMessage(cause)); } }}
-                onAdd={(group, opener) => {
-                  if (scenario) setCreating({ group, opener, studyId: scenario.id });
-                  else add(group);
-                }}
+                onAdd={group => add(group)}
                 onDelete={(id, opener) => setDeleting({ id, opener })}
                 onCancel={id => void cancelJob(id)}
                 onClean={(id, opener) => setCleaning({id, opener})}
@@ -1362,6 +1360,8 @@ export function ClimoptixWorkspace({
                       view={resultsView} onViewChange={setResultsView}
                       review={<ClimoptixReview openingNames={openingNames} key={`${scenario.id}:${issuesRequest}`} workerConnected={!!workerAdapter?.capabilities.connected} scenario={scenario} report={activeReport} revision={revision} stale={stale} blocked={!!error} issuesRequest={issuesRequest} submissionError={shownTab === "results" && resultsView === "review" ? currentJob?.error : undefined} configurationIssue={runConfigurationIssue || reportConfigurationIssue} workerIssue={runWorkerIssue} onAirflowCopy={runConfigurationIssue && canCopyToAirflow(scenario) ? () => createAirflowCopy(scenario) : undefined}
                       preparationIssue={error || preparationError} onChange={change} onImport={file => void importScenario(file)} onExport={exportScenario} onError={setError}
+                      onVentilationModel={scenario.physics.mode === "steady" && scenario.physics.turbulence === "laminar"
+                        ? () => change(ventilationModel(scenario), true) : undefined}
                       onRefresh={() => refreshPreparation()} onInspect={jump} onHighlight={setHighlightedDiagnostic} />}
                       key={`${scenario.id}:${jobs[scenario.id]?.job?.id??"external"}:${currentVTKFile?.token??"none"}`}
                       adapter={remoteWorker.adapter} job={jobs[scenario.id]?.job} report={activeReport}
@@ -1518,6 +1518,7 @@ export function ClimoptixWorkspace({
               setDeleting(null); setError("Resolve the active or unknown worker submission before deleting this simulation."); return;
             }
             clearLog(deletingStudy.id);
+            clearLoadedResults([deletingStudy.id]);
             onChange(
               scenarios.filter((s) => s.id !== deletingStudy.id),
               true,
@@ -1539,10 +1540,8 @@ export function ClimoptixWorkspace({
             const now = current.current;
             now.onChange(now.scenarios.map(study => study.id === id ? {...study, validation: null, thermalSnapshots: undefined, adjointStudies: undefined} : study), true);
             clearLog(id); preparation.remove(id); thermal.remove(id);
-            setMainResultLayers(layers => layers.filter(layer => layer.studyId !== id));
-            setMainResult(layer => layer?.studyId === id ? null : layer);
-            setVTKFile(file => file?.studyId === id ? null : file);
-            if (now.project.hvac?.activeScenarioId === id || scenario?.id === id) { meshInspection.exit(); clearLoadedResults(); }
+            clearLoadedResults([id]);
+            if (now.studyId === id) meshInspection.exit();
             setCleaning(null); setError(""); setMessage("Simulation cleaned. Generate a new mesh when ready.");
           }).catch(cause => { setCleaning(null); setError(cause instanceof Error ? cause.message : "Could not clean the simulation."); })
             .finally(() => setCleanBusy(false));
@@ -1551,9 +1550,6 @@ export function ClimoptixWorkspace({
         fallbackFocus=".cfx-study-actions button"
         message={<>You reached your limit of a total of 5 simulations, send us a message at <a href="mailto:info@climoptix.com">info@climoptix.com</a> to get a quote for the commercial version</>}
         onCancel={() => setLimitDialog(null)} />}
-      {creating && <ConfirmationDialog title="Create a new simulation?" confirmLabel="Create simulation" opener={creating.opener}
-        message={`This clears the loaded results and permanently deletes saved results for “${scenarios.find(study => study.id === creating.studyId)?.name ?? "the current simulation"}”. Undo can restore setup edits. Deleted result files cannot be recovered.`}
-        onCancel={() => setCreating(null)} onConfirm={() => { add(creating.group, creating.studyId); setCreating(null); }} />}
       {clearing && <ClimoptixDeleteStudy name="" count={scenarios.length} opener={clearing} onCancel={() => setClearing(null)} onDelete={() => {
         if (scenarios.some(s => { const entry = jobs[s.id]; return entry?.submitting || entry?.dispatched || (entry?.job && !terminalJob(entry.job)); })) {
           setClearing(null); setError("Resolve active or unknown worker submissions before clearing simulations."); return;
@@ -1565,7 +1561,7 @@ export function ClimoptixWorkspace({
         onChange([], true, []);
         setClearing(null); setSelectedId(""); setSelected(null); setPicking(null);
         setRefinementEditor(null); setVentEditor(null);
-        setVTKFile(null);
+        clearLoadedResults();
         setError(""); setMessage(""); openPhase("studies");
       }} />}
     </section>

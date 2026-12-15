@@ -190,6 +190,9 @@ export async function prepareWorkerSubmission(
   };
 }
 
+export const convergenceFailure = (job: CFDWorkerJob | undefined) =>
+  job?.phase === "Failed" && /^Steady (?:residual|convergence) target not reached[.(]/.test(job.message);
+
 export const terminalJob = (job: CFDWorkerJob) =>
   ["Completed", "Failed", "Cancelled", "Stale"].includes(job.phase);
 

@@ -1,10 +1,10 @@
-import { terminalJob, type CFDOperation, type CFDWorkerJob } from "@/lib/climoptixJobs";
+import { convergenceFailure, terminalJob, type CFDOperation, type CFDWorkerJob } from "@/lib/climoptixJobs";
 
 /** Never invent a time-based percentage when the worker has not reported one. */
 export function CFDJobProgress({ job, name, operation, pending, onDetails }: { job?: CFDWorkerJob; name: string; operation?: CFDOperation; pending?: string; onDetails?: () => void }) {
   const idle = !job && !pending;
   const finished = !!job && terminalJob(job), failed = job?.phase === "Failed";
-  const phase = job ? ({ Meshing: "Mesh", MeshCheck: "Mesh check", Running: "Running", Postprocess: "Post-processing",
+  const phase = convergenceFailure(job) ? "Not converged" : job ? ({ Meshing: "Mesh", MeshCheck: "Mesh check", Running: "Running", Postprocess: "Post-processing",
     Completed: operation === "mesh" || job.operation === "mesh" ? "Mesh completed" : "Completed" } as Record<string, string>)[job.phase] ?? job.phase : pending ?? "Not submitted";
   const value = idle ? 0 : job?.progress;
   const message = failed && job.message.length > 180 ? job.message.slice(0, 177) + "…" : job?.message;

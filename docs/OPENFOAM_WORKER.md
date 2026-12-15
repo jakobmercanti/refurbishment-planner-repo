@@ -257,3 +257,30 @@ supported Linux OpenCFD v2312 environment before releasing numerical changes.
 All enabled models must still pass strict mesh, final initial-residual and
 measured flux-conservation checks. Passing these fixtures does not guarantee a
 steady solution for arbitrary geometry/forcing or establish mesh independence.
+
+
+## Independent simulation results and convergence evidence
+
+Creating a simulation adds independent input settings and never clears another
+simulation's checked mesh, job journal or result planes. Individual and group
+duplicates get new identifiers and no copied jobs/results. Removing a folder
+keeps its simulations in Ungrouped; deleting simulations keeps the existing
+Undo semantics and server retention. Restore defaults and Clean simulation
+require confirmation and clear only the explicitly selected simulation. Clean
+permanently deletes its retained worker artifacts; ordinary creation does not
+call the worker deletion endpoint. Loaded planes are removed by study ID.
+
+Steady acceptance uses each field's first initial residual in the final outer
+iteration, including turbulence fields when enabled. Final linear-equation
+residuals are separate evidence, never a substitute for that criterion. The
+Monitor labels this outcome Not converged, shows both measures side by side,
+and draws the submitted target on initial-residual graphs only. Non-finite or
+negative final residual evidence is rejected. Strong-jet laminar cases have an
+explicit action to review/switch to the k-epsilon ventilation model; saved
+laminar choices are never silently changed or accepted by relaxing tolerance.
+
+Persistence/disclosure/menu regressions are covered by
+`frontend/tests/browser/cfdSimulationPersistence.browser.mts`. Residual evidence
+and the reviewed model change are exercised by `cfdResults.browser.mts`; the
+reported laminar plateau is preserved as a small numerical fixture in
+`tests/test_openfoam_worker.py`, without retaining the user's full log.

@@ -44,14 +44,14 @@ test('reset confirms, backs up and submits a native default case without changin
     submission=route.request().postDataJSON();
     validateNativeSubmission(submission,process.env.CFD_WORKER_CONTRACT_ROOT);
     return route.fulfill({json:{id:'34567890-1234-4123-8123-123456789012',studyId:submission.studyId,
-      clientRevision:submission.clientRevision,phase:'Completed',progress:100,operation:'run'}});
+      clientRevision:submission.clientRevision,phase:'Completed',progress:100,operation:submission.operation}});
   });
   const original=await saved(), rooms=structuredClone(original.rooms);
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Cancel').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Cancel').click();
   assert.deepEqual((await saved()).cfdScenarios[0].boundaries,original.cfdScenarios[0].boundaries);
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   const reset=await eventually(saved,p=>resolveHvacScenario(p,p.cfdScenarios[0]).vents.length===2&&p.cfdScenarios[0].validation?.errors===0);
-  assert.deepEqual(reset.rooms,rooms); assert.equal(reset.cfdScenarios[0].resources.cpu,1); assert.equal(reset.cfdScenarios[0].physics.turbulence,'laminar');
+  assert.deepEqual(reset.rooms,rooms); assert.equal(reset.cfdScenarios[0].resources.cpu,1); assert.equal(reset.cfdScenarios[0].physics.turbulence,'kEpsilon');
   assert.equal(reset.cfdScenarios[0].outputs.probesMm.length,1);
   for(const axis of ['x','y','z']) assert.deepEqual(reset.cfdScenarios[0].postProcessing[axis],{enabled:true,count:15});
   await cfdWindow(ui,'Solver');
@@ -63,24 +63,19 @@ test('reset confirms, backs up and submits a native default case without changin
   const backup=await page.evaluate(ids=>JSON.parse(localStorage.getItem(`climoptix:before-restore:${ids[0]}`)),[reset.projectId,reset.cfdScenarios[0].id]);
   assert.deepEqual(backup.scenarios[0].boundaries,original.cfdScenarios[0].boundaries);
   assert.deepEqual(cleared, [{projectId:original.projectId,studyIds:[original.cfdScenarios[0].id]}]);
+  await button(ui,'Mesh '+reset.cfdScenarios[0].name).click();
+  await button(ui,'Run '+reset.cfdScenarios[0].name).waitFor();
   await button(ui,'Run '+reset.cfdScenarios[0].name).click();
-  await ui.locator('.cfx-study-row').getByText('Completed',{exact:true}).first().waitFor();
+  await button(ui,'Results for '+reset.cfdScenarios[0].name).waitFor();
   assert.equal(submission.studyId,reset.cfdScenarios[0].id);
   assert.equal(submission.scenario.sharedBoundaries,undefined);
   for(const boundary of Object.values(submission.scenario.boundaries.groups))assert.equal(boundary.thermal.sourceFluxWm2,undefined);
-  await button(ui,'New simulation').click();
-  const create = page.getByRole('dialog', {name:'Create a new simulation?',exact:true});
-  assert.match(await create.innerText(), /permanently deletes saved results for “Simulation 1”/);
   deleteAvailable = false;
-  await button(create, 'Create simulation').click();
-  await ui.locator('.cfx-workbench-status').getByText(/Worker deletion unavailable/).waitFor();
-  assert.deepEqual((await saved()).cfdScenarios.map(study => study.id), [reset.cfdScenarios[0].id]);
-  deleteAvailable = true;
   await button(ui,'New simulation').click();
-  await button(create, 'Create simulation').click();
   const added=await eventually(saved,p=>p.cfdScenarios.length===2);
-  assert.deepEqual(cleared[1], {projectId:reset.projectId,studyIds:[reset.cfdScenarios[0].id]});
-  assert.deepEqual(cleared[2], cleared[1]);
+  assert.equal(await page.getByRole('dialog', {name:'Create a new simulation?',exact:true}).count(),0);
+  assert.deepEqual(cleared, [{projectId:reset.projectId,studyIds:[reset.cfdScenarios[0].id]}]);
+  assert.ok(await button(ui,'Results for '+reset.cfdScenarios[0].name).isEnabled());
   await cfdWindow(ui,'Solver');
   await ui.getByRole('tab',{name:'Post-processing',exact:true}).click();
   assert.equal(await preview.isChecked(),false);
@@ -111,7 +106,7 @@ test('a completed mesh permits Run when the account has allowance and explains a
     }});
   });
   await button(ui,'Restore default').click();
-  await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await eventually(()=>button(ui,'Mesh Simulation 1').isEnabled(),Boolean);
   await button(ui,'Mesh Simulation 1').click();
   await ui.locator('.cfx-studies').getByText(/Mesh completed · 100%/).waitFor();
@@ -146,7 +141,7 @@ test('a completed mesh permits Run when the account has allowance and explains a
 
 test('object, boundary, refinement and probe bulk clears require confirmation and keep the source building',async t=>{
   const {page,ui,saved}=await open(t);
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await eventually(saved,p=>p.cfdScenarios[0].vents.length===2); const rooms=structuredClone((await saved()).rooms);
   await cfdWindow(ui,'Equipment'); const panel=ui.getByRole('region',{name:'Equipment settings',exact:true});
   await button(panel,'Clear all').click(); const confirm=page.getByRole('dialog',{name:'Clear all CFD objects?',exact:true});
@@ -178,7 +173,7 @@ test('object, boundary, refinement and probe bulk clears require confirmation an
 
 test('temperature and dimensional preferences update CFD inputs while storage stays K and mm; placement Cancel rolls back',async t=>{
   const {page,ui,saved}=await open(t);
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await eventually(saved,p=>p.cfdScenarios[0].vents.length===2);
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Preferences…',exact:true}).click();
@@ -211,7 +206,7 @@ test('a stale default response and a failed backup never replace the current set
     captured=route.request().postDataJSON(); await gate;
     await route.fulfill({json:realDefaultSetup(captured)});
   });
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await eventually(()=>!!captured,Boolean);
   await cfdWindow(ui,'Physics');
   const density=ui.getByRole('spinbutton',{name:'Air density (kg/m³)',exact:true}); await density.fill('1.3'); await density.press('Enter');
@@ -223,7 +218,7 @@ test('a stale default response and a failed backup never replace the current set
     Storage.prototype.setItem=function(key,value){ if(key.startsWith('climoptix:before-restore:')) throw new DOMException('Quota exceeded','QuotaExceededError'); return set.call(this,key,value); };
   });
   await cfdWindow(ui,'Simulations'); await button(ui,'Restore default').click();
-  await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await ui.getByRole('alert').filter({hasText:'backup could not be saved'}).waitFor();
   assert.equal((await saved()).cfdScenarios[0].physics.densityKgM3,1.3);
   assert.equal((await saved()).cfdScenarios[0].vents.length,0);
@@ -231,7 +226,7 @@ test('a stale default response and a failed backup never replace the current set
 
 for (const width of [1440,390]) test(`hierarchical action columns and indentation stay polished at ${width}px`,async t=>{
   const {page,ui,saved}=await open(t,width);
-  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore the default workbench?',exact:true}),'Restore default').click();
+  await button(ui,'Restore default').click(); await button(page.getByRole('dialog',{name:'Restore CFD defaults?',exact:true}),'Restore default').click();
   await eventually(saved,p=>p.cfdScenarios[0].vents.length===2);
   const measure = async (group, actions) => {
     const rects = await group.locator(`.cfx-group-actions > button, ${actions} > button`).evaluateAll(nodes=>nodes.map(n=>{

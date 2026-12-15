@@ -44,7 +44,8 @@ const resultSchema = z.object({jobId: z.uuid(), studyId: z.string(), clientRevis
     finalIteration:z.number().finite().nonnegative().nullable().optional(), maxIterations:z.int().positive().optional(),
     budgetExhausted:z.boolean().optional(), turbulence:z.enum(["laminar","kEpsilon","kOmegaSST"]).optional(),
     aboveTarget:z.array(z.string().max(100)).max(32).optional(), missingFields:z.array(z.string().max(100)).max(32).optional(),
-    finalInitialResiduals:z.record(z.string().max(100),z.number().finite().nonnegative()).optional()}).optional(),
+    finalInitialResiduals:z.record(z.string().max(100),z.number().finite().nonnegative()).optional(),
+    finalLinearResiduals:z.record(z.string().max(100),z.number().finite().nonnegative()).optional()}).optional(),
   conservation:z.object({passed:z.boolean(),relativeImbalance:z.number().finite().nonnegative(),
     tolerance:z.number().finite().positive(),fluxM3S:z.record(z.string().max(200),z.number().finite())}).optional(),
 });

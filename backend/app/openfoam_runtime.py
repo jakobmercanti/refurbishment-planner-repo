@@ -170,6 +170,14 @@ def convergence(text: str, target: float, turbulent: str, *, max_iterations: int
         if not math.isfinite(measured) or measured < 0:
             raise ValueError(f"Non-finite or negative native residual for {field}.")
         residuals.setdefault(field, measured)
+    linear_residuals = {}
+    linear_pattern = (r"Solving for (\w+), Initial residual = [\deE+.-]+, "
+                      r"Final residual = ([^\s,]+)")
+    for field, value in re.findall(linear_pattern, tail):
+        measured = float(value)
+        if not math.isfinite(measured) or measured < 0:
+            raise ValueError(f"Non-finite or negative native final linear residual for {field}.")
+        linear_residuals[field] = measured
     required = {"Ux", "Uy", "Uz", "p"}
     if turbulent != "laminar":
         required.update(("k", "epsilon" if turbulent == "kEpsilon" else "omega"))
@@ -178,7 +186,7 @@ def convergence(text: str, target: float, turbulent: str, *, max_iterations: int
     passed = final_iteration is not None and required.issubset(residuals) and all(
         math.isfinite(residuals[f]) and residuals[f] <= target for f in required
     )
-    return {"converged": passed, "finalInitialResiduals": residuals,
+    return {"converged": passed, "finalInitialResiduals": residuals, "finalLinearResiduals": linear_residuals,
             "target": target, "finalIteration": final_iteration, "turbulence": turbulent,
             "aboveTarget": sorted(field for field in required if field in residuals and residuals[field] > target),
             "missingFields": sorted(required - residuals.keys()),
