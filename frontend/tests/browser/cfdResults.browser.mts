@@ -56,7 +56,7 @@ test('Clear all removes simulation folders, persists an empty workbench, and Res
 });
 
 const namespace='11111111-1111-4111-8111-111111111111',jobId='99999999-9999-4999-8999-999999999999';
-const caps={connected:true,mesh:true,run:true,reason:'Measured fixture',namespace,limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}};
+const caps={connected:true,planAccess:true,mesh:true,run:true,reason:'Measured fixture',namespace,limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1}};
 const vtk=(name='plane')=>`# vtk DataFile Version 3.0\n${name}\nASCII\nDATASET POLYDATA\nPOINTS 4 float\n0 0 0 1 0 0 1 1 0 0 1 0\nPOLYGONS 1 5\n4 0 1 2 3\nPOINT_DATA 4\nSCALARS p float 1\nLOOKUP_TABLE default\n0 1 2 3\nVECTORS U float\n1 0 0 2 0 0 3 0 0 4 0 0\n`;
 const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
 test('real result folder, old-worker post-processing download, selectable residuals and multi-plane display are connected',async t=>{

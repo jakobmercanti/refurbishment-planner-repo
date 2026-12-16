@@ -14,13 +14,13 @@ access. Account tokens never enter URLs or localStorage.
 No service-role key, billing secret or browser-supplied executable is required.
 
 Climoptix is publicly discoverable in the Workspace menu. Signed-out users are
-shown the existing account dialog with the free allowance and verification
+shown the existing account dialog with paid plan and email verification
 requirements. Workbench content and the source-editor return link require
 authenticated worker capabilities for the current account namespace.
 Sign-out/account changes immediately remove access and return to Floorplan;
 saved local simulations are preserved. Focus and periodic checks revalidate
 access, failing closed on errors. Runtime acceptance is separate from access:
-a verified account may open setup while execution is temporarily unavailable
+a verified paid account may open setup while execution is temporarily unavailable
 or its completed-simulation allowance is exhausted.
 Local Next.js uses the same worker through a scoped same-origin rewrite, with
 an optional server-only `CFD_WORKER_ORIGIN` override. No browser email allowlist
@@ -76,56 +76,40 @@ storage charges even when there are no jobs.
 After expiry, a small owner/submission digest tombstone remains, without source
 payload or artifacts, so late retries cannot create another paid execution.
 
-### Public free allowance — 28 October 2026
+### Paid weekly allowance — 16 December 2026
 
-Every verified account receives **five completed simulations total (lifetime)**,
-shared across all projects, tabs and devices. This is a CFD-specific free
-allowance; rendering credits and existing commercial plans are unchanged.
-Only an accepted `run` reaching `Completed` consumes it. Mesh-only jobs,
-failed/nonconverged runs, cancellation and administrator startup acceptance do
-not consume it. Existing daily/queue/storage admission limits still apply.
+PlannerBuild is free and unlimited without sign-in. Climoptix compute requires
+an active Starter, Pro, Studio or Climoptix Unlimited subscription with a verified
+email. Standard paid plans include ten completed simulations per UTC calendar
+week (Monday 00:00 to Monday 00:00), shared across all projects and devices.
+Climoptix Unlimited has no simulation-count allowance or daily submission cap;
+its price is agreed by quotation, not a zero-price self-service checkout. Both
+policies allow up to 1,000,000 cells per simulation, one active job per account,
+and the existing bounded shared queue, memory, CPU, execution-time and storage limits.
 
-SQLite's separate `simulation_completions` ledger records each successful job
-exactly once in the same transaction as the Completed state. It is not removed
-by artifact cleanup, expiry, restart, scenario duplication or browser deletion.
-Retained pre-release Completed/run jobs are backfilled once. Historical payloads
-already purged by the previous version cannot be reconstructed and are not
-invented as successful runs. New public accounts have no such legacy history.
-The deployment preserves the existing volume and database; neither is reset.
+The worker calls the authenticated `climoptix_entitlement()` Supabase RPC with
+the user's bearer token and publishable API key. No service key is needed.
+The RPC accepts no owner or plan argument; it derives auth.uid(), checks the
+active commercial plan, subscription status and expiry. Account lookup failures
+fail closed. `CFD_TEST_ACCOUNT_EMAIL` no longer grants a free bypass.
 
-New-run admission checks the ledger under the same write lock as submission
-deduplication. The one-active-job-per-owner rule reserves the remaining slot,
-including simultaneous requests to different projects. Identical immutable
-retries remain valid even after the allowance is exhausted. A sixth new run
-receives HTTP 429. Once the allowance is used, the worker rejects new Mesh and
-Run jobs. The workbench opens the commercial enquiry message on either action.
-Capabilities expose the authoritative completed/remaining count. Users retain
-access to setup and unexpired owned results.
+SQLite's durable completion ledger charges only accepted run jobs reaching
+Completed, exactly once. Mesh-only, unsuccessful and cancelled jobs do not
+consume the allowance. Cleanup and browser edits do not erase usage. Admission
+and duplicate-request lookup share a write transaction; retries recover the
+same accepted job even when the allowance has since been exhausted. The UTC
+reset time and authoritative remaining count are returned in capabilities.
+Owner-authenticated retrieval/export of retained results remains available.
 
-For an administrator testing CFD, set `CFD_TEST_ACCOUNT_EMAIL` on the worker to
-the email of one verified sign-in account and restart the worker. That account
-uses the normal sign-in flow and can submit repeated Mesh and Run jobs without
-the lifetime or daily submission quota. The one-active-job rule, shared queue
-and per-job resources still apply. Clear the worker setting and restart to
-restore standard admission for the account.
+Apply `database/migrations/202612160001_free_plannerbuild_paid_climoptix.sql`
+before deploying the matching worker/API/frontend. The migration adds the
+quote-only catalogue plan and the owner-scoped entitlement RPC. Provision a
+negotiated Unlimited contract only after commercial agreement by setting that
+account's commercial subscription to `climoptix_unlimited`, active, with the
+agreed period dates and no fixed-price Stripe subscription reference. Never
+assign it from the browser or a contact request. Fixed-price checkout continues
+to support Starter/Pro/Studio only. Existing prices and cloud allowances stay.
 
-CPU/memory/cell limits are validated server-side, not trusted from the browser.
-MPI's child address-space budget is divided by the requested processor count;
-the Railway container's two-CPU/4-GB hard limit remains the aggregate ceiling.
-CPU-only topology discovery disables OpenCL probing. The per-user process/thread
-bound is 512; this does not raise the container CPU or memory ceiling.
-
-Use **Solver → Run → Use worker resource limits** to explicitly adapt the
-study's resources and cell budget. This does not change physics. Defaults in
-older studies exceed the worker policy and are not silently clamped on submit.
-
-SQLite persists immutable requests and unique `(owner, submissionId)` keys.
-Identical retries return the accepted job; conflicting reuse is rejected.
-Job lists recover after reload under the authenticated namespace. Interrupted
-active jobs fail explicitly after restart; queued jobs survive. Cancellation
-terminates the native process group and is distinct from aborting a browser
-request. Logs use bounded byte cursors and are pinned to job/study/revision.
-Downloads are owner checked and hash verified; old setup results are labelled.
 
 ## Runtime acceptance and validation
 

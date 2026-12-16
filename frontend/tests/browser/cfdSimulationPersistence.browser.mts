@@ -8,9 +8,9 @@ import { cfdProject, realDefaultSetup, validateNativeSubmission } from "../climo
 import { workerClientRevision } from "../../lib/climoptixJobs";
 import { startBrowserHarness, cfdWindow, eventually } from "./harness.mjs";
 
-const caps = { connected:true, mesh:true, run:true, clearResults:true, reason:"Isolated persistence fixture",
+const caps = { connected:true,planAccess:true, mesh:true, run:true, clearResults:true, reason:"Isolated persistence fixture",
   namespace:"11111111-1111-4111-8111-111111111111", rotatedGrid:true,
-  limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1} };
+  limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1} };
 const vtk=Buffer.from(`# vtk DataFile Version 3.0
 Persistence fixture
 ASCII

@@ -88,7 +88,7 @@ test('verified building planes support V/point readout in native units without e
   const namespace='11111111-1111-4111-8111-111111111111',data=Buffer.from(vtk()),artifact={id:'slice-0',name:'probe.vtk',kind:'vtk',size:data.length,sha256:createHash('sha256').update(data).digest('hex')};
   const {page,ui,saved}=await open(t,async route=>{
     const path=new URL(route.request().url()).pathname;
-    if(path.endsWith('/capabilities'))return route.fulfill({json:{connected:true,mesh:true,run:true,reason:'Local test fixture',namespace,limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}}});
+    if(path.endsWith('/capabilities'))return route.fulfill({json:{connected:true,planAccess:true,mesh:true,run:true,reason:'Local test fixture',namespace,limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1}}});
     if(path.endsWith('/jobs')&&route.request().method()==='POST'){const request=route.request().postDataJSON();sourceHash=request.sourceHash;job={id:'99999999-9999-4999-8999-999999999999',studyId:request.studyId,clientRevision:request.clientRevision,phase:'Completed',progress:100,message:'Retained local fixture'};return route.fulfill({json:job});}
     if(path.endsWith('/jobs'))return route.fulfill({json:job?[job]:[]});
     if(path.endsWith('/logs'))return route.fulfill({json:{...job,cursor:0,nextCursor:0,text:''}});

@@ -18,6 +18,7 @@ from shapely.geometry import Point
 
 from backend.app.climoptix_api import PreparationRequest, prepare
 from backend.app.climoptix_provider import PreparationOnlyProvider
+from backend.app.commercial_entitlements import CLIMOPTIX_MAX_CELLS
 from backend.app.openfoam_mesh_settings import mesh_quality_controls, snap_controls
 from backend.app.openfoam_numerics import convection_scheme
 from geometry.climoptix_mesh import background_grid
@@ -25,13 +26,14 @@ from geometry.climoptix_models import MAX_SAMPLING_PLANES, Contract, Id, Scenari
 from geometry.climoptix_workflow import sampling_planes
 
 Hash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
 LIMITS = {
     "cpu": 2,
     "memoryGb": 4,
     "wallTimeMinutes": 15,
     "storageGb": 1,
     "retentionDays": 3,
-    "maxCells": 500000,
+    "maxCells": CLIMOPTIX_MAX_CELLS,
     "concurrentJobs": 1,
 }
 
@@ -62,7 +64,7 @@ def validate_submission(request: Submission, *, max_cpu: int | None = None) -> d
         raise ValueError(f"This deployed runtime has validated at most {max_cpu} processor(s). "
                          "Use worker resource limits before submitting; no serial substitution is performed.")
     if s.mesh.maxCells > LIMITS["maxCells"]:
-        raise ValueError("Worker maximum is 500000 cells. Change the study explicitly.")
+        raise ValueError("Worker maximum is 1000000 cells. Change the study explicitly.")
     p = s.physics
     if (
         p.mode != "steady"

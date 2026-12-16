@@ -27,7 +27,7 @@ const transport = {
   release: () => {},
 };
 const worker: CFDWorkerAdapter = {
-  capabilities: { connected: true, mesh: true, run: true, reason: "" },
+  capabilities: { connected:true,planAccess:true, mesh: true, run: true, reason: "" },
   async submit(request, signal) {
     transport.submissions.push(structuredClone(request));
     if (transport.holdSubmit)

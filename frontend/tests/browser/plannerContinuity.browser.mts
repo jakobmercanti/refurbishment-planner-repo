@@ -76,7 +76,7 @@ test("Heating opens the exact airflow case after sign-in and submits it with the
   await writeProject(page, draft, account);
   await context.route("**/climoptix/worker/capabilities", route => route.fulfill({ json: {
     connected: true, mesh: true, run: true, reason: "Test native worker", namespace: account,
-    limits: { cpu: 2, memoryGb: 4, wallTimeMinutes: 15, storageGb: 1, retentionDays: 3, maxCells: 500000, concurrentJobs: 1 },
+    limits: { cpu: 2, memoryGb: 4, wallTimeMinutes: 15, storageGb: 1, retentionDays: 3, maxCells: 1000000, concurrentJobs: 1 },
   } }));
   let submission;
   await context.route("**/climoptix/worker/jobs**", route => {

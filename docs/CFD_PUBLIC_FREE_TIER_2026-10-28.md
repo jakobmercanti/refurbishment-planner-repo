@@ -1,3 +1,5 @@
+> Superseded on 16 December 2026 by the paid weekly policy in OPENFOAM_WORKER.md. This document records the previous release.
+
 # Climoptix public free tier — 28 October 2026
 
 Requested release: make Climoptix public, with five completed simulations per

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { railwayCFDWorker, workerCapabilitiesSchema } from "../lib/railwayCFDWorker";
 
-const capabilities = workerCapabilitiesSchema.parse({connected:true,mesh:true,run:true,reason:"Checked runtime",
+const capabilities = workerCapabilitiesSchema.parse({connected:true,planAccess:true,mesh:true,run:true,reason:"Checked runtime",
   namespace:"11111111-1111-4111-8111-111111111111",limits:{cpu:2,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}});
 
 test("HTTP adapter keeps bearer credentials out of URLs and rejects wrong job/log provenance", async t => {
@@ -81,15 +81,24 @@ test("HTTP adapter keeps bearer credentials out of URLs and rejects wrong job/lo
 test("worker capabilities cannot advertise limits above the approved deployment",()=>{
   assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,limits:{...capabilities.limits,cpu:8}}).success,false);
   assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,limits:{...capabilities.limits,memoryGb:8}}).success,false);
-  assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,limits:{...capabilities.limits,maxCells:500001}}).success,false);
+  assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,limits:{...capabilities.limits,maxCells:1000001}}).success,false);
   for (const limits of [{cpu:0}, {cpu:1.5}, {cpu:-1}, {memoryGb:0}, {wallTimeMinutes:0}])
     assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,limits:{...capabilities.limits,...limits}}).success,false);
 });
 
-test("free quota remains explicit and cannot claim inconsistent remaining simulations",()=>{
-  const simulationQuota={tier:"free",period:"lifetime",limit:5,completed:4,remaining:1};
+test("paid weekly quota remains explicit and cannot claim inconsistent remaining simulations",()=>{
+  const simulationQuota={tier:"paid",period:"week",limit:10,completed:9,remaining:1,resetsAt:"2026-12-21T00:00:00+00:00"};
   assert.equal(workerCapabilitiesSchema.parse({...capabilities,simulationQuota}).simulationQuota?.remaining,1);
   assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,simulationQuota:{...simulationQuota,remaining:5}}).success,false);
-  assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,simulationQuota:{...simulationQuota,limit:10}}).success,false);
-  assert.equal(workerCapabilitiesSchema.parse({...capabilities,run:false,simulationQuota:{...simulationQuota,completed:7,remaining:0}}).connected,true);
+  assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,simulationQuota:{...simulationQuota,limit:5}}).success,false);
+  assert.equal(workerCapabilitiesSchema.parse({...capabilities,run:false,simulationQuota:{...simulationQuota,completed:12,remaining:0}}).connected,true);
+});
+
+
+test("unlimited quoted plan uses null allowance and old or missing access cannot grant the paid workspace",()=>{
+  const simulationQuota={tier:"unlimited",period:"week",limit:null,completed:40,remaining:null,resetsAt:"2026-12-21T00:00:00Z"};
+  assert.equal(workerCapabilitiesSchema.parse({...capabilities,simulationQuota}).simulationQuota?.remaining,null);
+  assert.equal(workerCapabilitiesSchema.safeParse({...capabilities,simulationQuota:{...simulationQuota,remaining:10}}).success,false);
+  const {planAccess,...legacy}=capabilities;assert.equal(planAccess,true);
+  assert.equal(workerCapabilitiesSchema.parse(legacy).planAccess,false);
 });

@@ -113,6 +113,21 @@ class SupabaseREST:
         email = user.get("email")
         return VerifiedUser(user_id, email if isinstance(email, str) else None, confirmed)
 
+    def user_rpc(self, access_token: str, function: str) -> Any:
+        """Call an authenticated, RLS-scoped RPC without privileged credentials."""
+        if not self.auth_configured:
+            raise SupabaseUnavailable("Account services are not configured yet.")
+        if function != "climoptix_entitlement":
+            raise ValueError("Unsupported account RPC.")
+        request = Request(f"{self.url}/rest/v1/rpc/{function}", data=b"{}", method="POST",
+                          headers={"apikey": self.publishable_key, "Authorization": f"Bearer {access_token}",
+                                   "Accept": "application/json", "Content-Type": "application/json"})
+        payload, _ = self._read(request, max_bytes=16_000)
+        try:
+            return json.loads(payload)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise SupabaseUnavailable("Account access could not be verified.") from None
+
     def service_request(
         self,
         path: str,

@@ -19,8 +19,8 @@ test("authenticated HTTP worker feeds real log samples, cancels jobs and recover
     assert.equal(route.request().headers().authorization,'Bearer test-access');
     const url=new URL(route.request().url()); const path=url.pathname;
     let result:unknown;
-    if(path.endsWith('/capabilities')) result={connected:true,mesh:true,run:true,reason:'Runtime accepted',namespace:owner,
-      limits:{cpu:2,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}};
+    if(path.endsWith('/capabilities')) result={connected:true,planAccess:true,mesh:true,run:true,reason:'Runtime accepted',namespace:owner,
+      limits:{cpu:2,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1}};
     else if(path.endsWith('/jobs')&&route.request().method()==='POST'){
       const request=route.request().postDataJSON(); job={id:'22222222-2222-4222-8222-222222222222',studyId:request.studyId,clientRevision:request.clientRevision,phase:'Running',progress:null,message:'Actual test telemetry'}; result=job;
     }else if(path.endsWith('/jobs')) result=job?[job]:[];
@@ -46,8 +46,8 @@ test("authenticated HTTP worker feeds real log samples, cancels jobs and recover
   await eventually(()=>ui.locator('.cfx-study-row .cfx-job-progress').textContent(),text=>text?.includes('Cancelled'));
 });
 const namespace='11111111-1111-4111-8111-111111111111';
-const caps={connected:true,mesh:true,run:true,reason:'Audit mock runtime',namespace,
-  limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}};
+const caps={connected:true,planAccess:true,mesh:true,run:true,reason:'Audit mock runtime',namespace,
+  limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1}};
 const log='Time = 1\nsmoothSolver: Solving for Ux, Initial residual = 0.2, Final residual = 0.001, No Iterations 2\n';
 const hash=(value:Buffer)=>createHash('sha256').update(value).digest('hex');
 

@@ -19,7 +19,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from backend.app.commercial_entitlements import can_use_electrical_layout, can_use_planner_build
+from backend.app.commercial_entitlements import can_use_climoptix, can_use_electrical_layout, can_use_planner_build
 from backend.app.project_privacy import cloud_project_document
 from backend.app.r2_storage import R2Unavailable, key_in_namespace, r2_storage
 from backend.app.stripe_gateway import PACK_KEYS, PLAN_KEYS, StripeUnavailable, stripe_gateway
@@ -505,7 +505,7 @@ def catalogue() -> dict[str, Any]:
             {
                 "select": (
                     "plan_key,name,monthly_price_pence,storage_limit_bytes,asset_limit,project_limit,"
-                    "included_medium,included_high"
+                    "included_medium,included_high,price_on_request"
                 ),
                 "active": "eq.true",
                 "order": "monthly_price_pence.asc",
@@ -556,6 +556,7 @@ def _account_summary(db: SupabaseREST, user: VerifiedUser) -> dict[str, Any]:
         **current_capabilities,
         "canUseElectricalLayout": can_use_electrical_layout(plan_key, status),
         "canUsePlannerBuild": can_use_planner_build(plan_key, status),
+        "canUseClimoptix": can_use_climoptix(plan_key, status),
     }
     return result
 

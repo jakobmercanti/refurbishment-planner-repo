@@ -71,7 +71,8 @@ def test_commercial_summary_exposes_free_electrical_layout_access(
     assert result["capabilities"] == {
         "can_use_cloud": plan != "free",
         "canUseElectricalLayout": allowed,
-        "canUsePlannerBuild": plan == "studio" and status in {"active", "trialing"},
+        "canUsePlannerBuild": True,
+        "canUseClimoptix": plan != "free" and status in {"active", "trialing"},
     }
 
 

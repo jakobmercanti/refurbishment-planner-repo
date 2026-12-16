@@ -1,13 +1,15 @@
-export type PlanKey = "free" | "starter" | "pro" | "studio";
+export type PlanKey = "free" | "starter" | "pro" | "studio" | "climoptix_unlimited";
 
-export function includesPlannerBuild(planKey: PlanKey): boolean {
-  return planKey === "studio";
+export function includesPlannerBuild(_planKey: PlanKey): boolean {
+  void _planKey; // Preserve the catalogue helper signature; local PlannerBuild has no plan gate.
+  return true;
 }
 
 export type CommercialPlan = {
   plan_key: PlanKey;
   name: string;
   monthly_price_pence: number;
+  price_on_request?: boolean;
   storage_limit_bytes: number;
   asset_limit: number;
   project_limit: number;
@@ -82,7 +84,13 @@ export const FALLBACK_PLANS: CommercialPlan[] = [
     project_limit: 1000,
     included_medium: 60,
     included_high: 15,
-    description: "For large project libraries and full PlannerBuild project planning.",
+    description: "For large project libraries and regular Climoptix simulations.",
+  },
+  {
+    plan_key: "climoptix_unlimited", name: "Climoptix Unlimited", monthly_price_pence: 0, price_on_request: true,
+    storage_limit_bytes: 100 * gibibyte, asset_limit: 1000, project_limit: 1000,
+    included_medium: 60, included_high: 15,
+    description: "Unlimited Climoptix simulations with a tailored commercial agreement. Price on request.",
   },
 ];
 
@@ -178,6 +186,7 @@ export function buildPlanComparison(plans: CommercialPlan[]): PlanComparisonSect
     starter: select(byKey.starter),
     pro: select(byKey.pro),
     studio: select(byKey.studio),
+    climoptix_unlimited: select(byKey.climoptix_unlimited),
   });
   const yesNo = (included: (plan: CommercialPlan) => boolean) => value((plan) => included(plan) ? "Included" : "—");
   const count = (number: number) => number > 0 ? number.toLocaleString("en-GB") : "—";
@@ -189,6 +198,13 @@ export function buildPlanComparison(plans: CommercialPlan[]): PlanComparisonSect
         { label: "Floorplan editor", values: yesNo(() => true) },
         { label: "Local project saving", values: yesNo(() => true), help: "saving" },
         { label: "Portable project files", values: yesNo(() => true) },
+      ],
+    },
+    {
+      title: "Climoptix CFD",
+      rows: [
+        { label: "Completed simulations per week", values: value(plan => plan.plan_key === "free" ? "Not included" : plan.price_on_request ? "Unlimited" : "10") },
+        { label: "Maximum cells per simulation", values: value(plan => plan.plan_key === "free" ? "—" : "1,000,000") },
       ],
     },
     {
@@ -206,7 +222,7 @@ export function buildPlanComparison(plans: CommercialPlan[]): PlanComparisonSect
         { label: "Electrical Layout module", values: value(() => "Included"), help: "electrical" },
         { label: "Heating Layout module", values: value(() => "Included"), help: "heating" },
         { label: "Energy & Insulation / EPC retrofit planning", values: value(() => "Included"), help: "energy" },
-        { label: "Full PlannerBuild project-planning module", values: value((plan) => includesPlannerBuild(plan.plan_key) ? "Included" : "Not included") },
+        { label: "Full PlannerBuild project-planning module", values: value((plan) => includesPlannerBuild(plan.plan_key) ? "Free · unlimited activities" : "Not included") },
       ],
     },
   ];

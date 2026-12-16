@@ -88,7 +88,7 @@ test("ordinary sign-in opens the account workspace and preserves the guest floor
   assert.equal(await page.locator('input[name="plan"]').inputValue(), "pro");
 });
 
-const caps = {connected:true,mesh:true,run:true,namespace:"11111111-1111-4111-8111-111111111111",reason:"OpenCFD v2312: steady isothermal SIMPLE; one serial job, max 4 GB / 15 minutes. Parallel execution is not enabled.",limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1}};
+const caps = {connected:true,mesh:true,run:true,namespace:"11111111-1111-4111-8111-111111111111",reason:"OpenCFD v2312: steady isothermal SIMPLE; one serial job, max 4 GB / 15 minutes. Parallel execution is not enabled.",limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1}};
 test("compact simulation labels, separate boundary actions, full-width run controls and per-study diagnostics are connected", async t => {
   const project = cfdProject(); const broken = duplicateCFDScenario(project.cfdScenarios![0]); broken.name="Broken study"; broken.seed=null; project.cfdScenarios!.push(broken);
   const s = await cfd.session(project); t.after(() => s.close()); const {page,context} = s; let submissions=0;

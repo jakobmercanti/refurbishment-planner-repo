@@ -290,8 +290,8 @@ export function useCFDJobs(
         // Validation and quota/queue rejections never enqueue a job. Neither
         // should leave a permanent "unknown submission" recovery journal.
         // A proxy timeout (503), however, can still hide an accepted job.
-        const rejected = error instanceof CFDValidationError || error instanceof CFDWorkerError && [422, 429].includes(error.status);
-        if (error instanceof CFDWorkerError && error.status === 429 && error.message.startsWith("Free tier limit reached:")) {
+        const rejected = error instanceof CFDValidationError || error instanceof CFDWorkerError && [401, 403, 422, 429].includes(error.status);
+        if (error instanceof CFDWorkerError && error.status === 429 && error.message.startsWith("Weekly allowance used:")) {
           limitReached = true;
         }
         if (rejected) {

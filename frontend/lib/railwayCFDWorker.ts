@@ -13,13 +13,12 @@ import { meshMetadataSchema, readMeshGeometry, type MeshSection } from "./cfdMes
 import { checkedWorkerJob, workerJobSchema, type CFDOperation, type CFDSubmission, type CFDWorkerAdapter, type CFDWorkerJob } from "./climoptixJobs";
 
 export const workerCapabilitiesSchema = z.object({
-  connected: z.boolean(), mesh: z.boolean(), run: z.boolean(), reason: z.string().max(2000), namespace: z.uuid(),
+  connected: z.boolean(), mesh: z.boolean(), run: z.boolean(), reason: z.string().max(2000), namespace: z.uuid(), planAccess: z.boolean().default(false),
   limits: z.object({cpu: z.number().int().positive().max(2), memoryGb: z.number().positive().max(4), wallTimeMinutes: z.number().positive().max(15),
-    storageGb: z.number().positive(), retentionDays: z.number().positive(), maxCells: z.number().int().positive().max(500000), concurrentJobs: z.literal(1)}),
-  simulationQuota: z.object({tier:z.literal("free"),period:z.literal("lifetime"),limit:z.literal(5),
-    completed:z.number().int().nonnegative(),remaining:z.number().int().min(0).max(5)})
-    .refine(q=>q.remaining===Math.max(0,q.limit-q.completed),"Inconsistent simulation quota").optional(),
-  testingMode: z.literal(true).optional(),
+    storageGb: z.number().positive(), retentionDays: z.number().positive(), maxCells: z.number().int().positive().max(1000000), concurrentJobs: z.literal(1)}),
+  simulationQuota: z.object({tier:z.enum(["free","paid","unlimited"]),period:z.literal("week"),limit:z.number().int().min(0).max(10).nullable(),
+    completed:z.number().int().nonnegative(),remaining:z.number().int().min(0).max(10).nullable(),resetsAt:z.iso.datetime({offset:true})})
+    .refine(q=>q.tier==="unlimited" ? q.limit===null && q.remaining===null : q.limit===(q.tier==="paid"?10:0) && q.remaining===Math.max(0,q.limit-q.completed),"Inconsistent simulation quota").optional(),
   clearResults: z.boolean().optional(),
   rotatedGrid: z.boolean().optional(),
 });
@@ -70,7 +69,7 @@ function workerRejection(data: Uint8Array, status: number): string {
 async function workerRequest(base: string, path: string, signal: AbortSignal, body?: unknown, max = 1024**2, contentType?: string): Promise<Uint8Array<ArrayBuffer>> {
   signal.throwIfAborted();
   const session = await currentSession(); signal.throwIfAborted();
-  if (!session) throw new CFDWorkerError("Sign in with a verified account to use Climoptix's free simulations.", 401);
+  if (!session) throw new CFDWorkerError("Sign in with a verified account and an active paid plan to use Climoptix.", 401);
   if (!matchesLocalStorageAccount(session.user.id) || storedAccountId() !== session.user.id)
     throw new CFDWorkerError("Account changed. Reopen your workspace.", 401);
   const response = await fetch(`${base.replace(/\/$/, "")}/climoptix/worker${path}`, {

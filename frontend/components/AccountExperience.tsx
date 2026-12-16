@@ -212,7 +212,7 @@ export function AccountExperience({ embedded = false, onClose, onSignedIn, embed
       : mode === "reset" ? "Enter your account email to request a reset link. Open that link to set a new password; you do not need to know your old password."
       : pendingPlanKey && !session
       ? `Sign in to continue with ${pendingPlanKey.charAt(0).toUpperCase() + pendingPlanKey.slice(1)}. Your selection is kept; no payment has been taken.`
-      : "Floorplanning, Electrical Layout, Heating Layout and Energy & Insulation / EPC retrofit planning are free without an account. A verified account is needed for free Climoptix CFD simulations, cloud backups or paid plans. Energy tools are for preliminary planning, not an official EPC."}</p>
+      : "Floorplanning, unlimited PlannerBuild activities, Electrical Layout, Heating Layout and Energy & Insulation / EPC retrofit planning are free without an account. Climoptix requires a paid plan: 10 simulations per week, up to 1,000,000 cells each. Climoptix Unlimited is available with pricing on request. A verified account is needed for paid features and cloud backups. Energy tools are for preliminary planning, not an official EPC."}</p>
     {!ready ? <p role="status">Checking account…</p> : session && !recovery && mode !== "reset" ? (
       <div className="commercial-stack">
         <p className="commercial-status">Signed in{session.user.email ? " as " + session.user.email : ""}.</p>

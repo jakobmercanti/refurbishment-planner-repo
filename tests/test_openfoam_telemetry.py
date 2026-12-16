@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.openfoam_case import compile_case
 from backend.app.openfoam_runtime import convergence, flow_balance
-from backend.app.openfoam_service import authenticate, create_app
+from backend.app.openfoam_service import account_plan, authenticate, create_app
 from backend.app.openfoam_smoke import fixture
 from backend.app.openfoam_telemetry import telemetry
 from backend.app.supabase_rest import VerifiedUser
@@ -134,6 +134,7 @@ def test_logs_attach_owner_scoped_telemetry_not_another_jobs_files(tmp_path):
     app = create_app(tmp_path, start_runner=False)
     owner = VerifiedUser(uuid4(), 'owner@example.com', True)
     app.dependency_overrides[authenticate] = lambda: owner
+    app.dependency_overrides[account_plan] = lambda: {"plan":"starter","status":"active"}
     app.state.worker['ready'] = True
     with TestClient(app) as client:
         job = client.post('/climoptix/worker/jobs', json=fixture().model_dump(mode='json')).json()

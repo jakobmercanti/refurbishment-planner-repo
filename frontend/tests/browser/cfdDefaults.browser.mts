@@ -22,8 +22,8 @@ async function open(t,width=1440,run=false) {
     });
   }
   if(run) await s.context.route('**/climoptix/worker/capabilities',route=>route.fulfill({json:{
-    connected:true,mesh:true,run:true,clearResults:true,reason:'Native test worker',namespace:'11111111-1111-4111-8111-111111111111',
-    limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1},
+    connected:true,planAccess:true,mesh:true,run:true,clearResults:true,reason:'Native test worker',namespace:'11111111-1111-4111-8111-111111111111',
+    limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1},
   }}));
   await s.page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption('CLIMOPTIX');
   const ui=s.page.locator('.cfx-workspace'); await cfdWindow(ui,'Simulations');
@@ -90,10 +90,10 @@ test('a completed mesh permits Run when the account has allowance and explains a
   let remaining=1;
   const operations=[];
   await context.route('**/climoptix/worker/capabilities',route=>route.fulfill({json:{
-    connected:true,mesh:remaining>0,run:remaining>0,clearResults:true,reason:remaining ? 'Native test worker' : 'Free tier: all five completed simulations have been used.',
+    connected:true,planAccess:true,mesh:remaining>0,run:remaining>0,clearResults:true,reason:remaining ? 'Native test worker' : 'Weekly allowance used: 10 completed simulations.',
     namespace:'11111111-1111-4111-8111-111111111111',
-    limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:500000,concurrentJobs:1},
-    simulationQuota:{tier:'free',period:'lifetime',limit:5,completed:5-remaining,remaining},
+    limits:{cpu:1,memoryGb:4,wallTimeMinutes:15,storageGb:1,retentionDays:3,maxCells:1000000,concurrentJobs:1},
+    simulationQuota:{tier:'paid',period:'week',limit:10,completed:10-remaining,remaining,resetsAt:'2026-12-21T00:00:00Z'},
   }}));
   await context.route('**/climoptix/worker/results/clear', route => route.fulfill({json:{cleared:true}}));
   await context.route('**/climoptix/worker/jobs**',route=>{

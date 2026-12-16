@@ -253,7 +253,7 @@ test("study rows show only the worker's current-phase progress, never a syntheti
       },
     },
     worker: {
-      capabilities: { connected: true, mesh: true, run: true, reason: "" },
+      capabilities: { connected:true,planAccess:true, mesh: true, run: true, reason: "" },
       async submit() {
         throw new Error("No submit during rendering");
       },

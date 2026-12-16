@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AUTH_SESSION_CHANGED, currentSession } from "@/lib/commercialAuth";
 import { commercialRequest } from "@/lib/commercialApi";
 
-const planNames: Record<string, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio" };
+const planNames: Record<string, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio", climoptix_unlimited: "Climoptix Unlimited" };
 
 export function AccountStatusButton({ onOpen }: { onOpen?: () => void } = {}) {
   const [label, setLabel] = useState("Sign in");

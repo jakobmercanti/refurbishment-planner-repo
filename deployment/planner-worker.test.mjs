@@ -65,14 +65,14 @@ test('normal Plans uses the proven plain navigation without app assets or framew
   assert.ok(html.includes('No account is required for these local tools.'));
   assert.ok(html.includes('<li>Heating Layout module</li>'));
   assert.ok(html.includes('<li>Energy &amp; Insulation / EPC retrofit planning</li>'));
-  assert.ok(html.includes('not an official EPC'));
+  assert.ok(html.includes('do not produce an official EPC'));
   assert.doesNotMatch(html, /AI render|Medium renders|High renders|render packs|rendering allowance/i);
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 4);
+  assert.equal((html.match(/<article class="card/g) ?? []).length, 5);
   for (const tier of ['starter', 'pro', 'studio']) {
     assert.ok(html.includes(`name="plan" value="${tier}"`));
   }
   assert.ok(!html.includes('checkout directly'));
-  assert.ok(html.includes('Cancel your subscription anytime'));
+  assert.ok(html.includes('Cancel monthly subscriptions anytime'));
   assert.ok(html.includes('/commercial/billing/sync'));
   assert.ok(html.includes("input.form.action='/planner/account/'"));
 });
@@ -317,4 +317,13 @@ test('Foamlib settings export is same-origin POST-only, strips credentials and p
     assert.deepEqual([...new Uint8Array(await response.arrayBuffer())],[80,75,3,4]);
     assert.equal(response.headers.get('Cache-Control'),'no-store');
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test('quoted Climoptix plan never appears free or submits a zero-price checkout',async()=>{
+ const html=await (await worker.fetch(new Request(origin+'/planner/plans/'),{})).text();
+ const card=html.match(/<article[^>]*data-plan="climoptix_unlimited"[\s\S]*?<\/article>/)?.[0];assert.ok(card);
+ assert.match(card,/Price on request/);assert.match(card,/Request a quote/);assert.doesNotMatch(card,/£0|Free forever|<form|name="plan"/);
+ assert.match(html,/10 completed simulations per week/);assert.match(html,/1,000,000 cells per simulation/);
+ assert.match(html,/free and unlimited for everyone/);assert.doesNotMatch(html,/up to 5 activities|Studio includes unlimited PlannerBuild/);
 });

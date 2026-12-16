@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AUTH_SESSION_CHANGED, currentSession } from "@/lib/commercialAuth";
 import { workerCapabilitiesSchema, workerJSON } from "@/lib/railwayCFDWorker";
 
-/** Public verified-account access; exhausted compute quota must not hide saved work. */
+/** Paid verified-account access; exhausted compute quota must not hide saved work. */
 export function useClimoptixAccess(base: string, onDenied: () => void) {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useClimoptixAccess(base: string, onDenied: () => void) {
         const capabilities = workerCapabilitiesSchema.parse(await workerJSON(base, "/capabilities", request.signal));
         if (request.signal.aborted) return;
         // Access is independent of whether the solver runtime is ready.
-        if (capabilities.connected && capabilities.namespace === session.user.id) setEnabled(true);
+        if (capabilities.connected && capabilities.planAccess && capabilities.namespace === session.user.id) setEnabled(true);
         else deny();
       } catch {
         if (!request.signal.aborted) deny();

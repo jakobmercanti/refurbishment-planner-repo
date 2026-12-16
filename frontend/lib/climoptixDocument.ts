@@ -330,7 +330,7 @@ const meshRecipeSchema = z
     alignmentDeg: finite.min(-360).max(360).default(0),
     alignmentXYDeg: z.tuple([finite.min(-360).max(360), finite.min(-360).max(360)]).optional(),
     targetCells: z.int().min(1).max(1e9).default(100000),
-    maxCells: z.int().min(1).max(1e9).default(500000),
+    maxCells: z.int().min(1).max(1e9).default(1000000),
     geometryToleranceMm: finite.gt(0).max(1).default(0.01),
     smallFeatureMm: positive.default(5),
     snapToleranceMm: positive.default(50),

@@ -17,8 +17,8 @@ test("CFD readiness repairs revalidate automatically and diagnostic links open t
   t.after(() => session.close());
   const { page, context } = session;
   await context.route("**/climoptix/worker/**", route => route.fulfill({ json: route.request().url().endsWith("/capabilities") ? {
-    connected: true, mesh: true, run: true, namespace: "11111111-1111-4111-8111-111111111111", reason: "Isolated readiness fixture",
-    limits: { cpu: 1, memoryGb: 4, wallTimeMinutes: 15, storageGb: 1, retentionDays: 3, maxCells: 500000, concurrentJobs: 1 },
+    connected:true,planAccess:true, mesh: true, run: true, namespace: "11111111-1111-4111-8111-111111111111", reason: "Isolated readiness fixture",
+    limits: { cpu: 1, memoryGb: 4, wallTimeMinutes: 15, storageGb: 1, retentionDays: 3, maxCells: 1000000, concurrentJobs: 1 },
   } : [] }));
   await page.reload();
   await page.getByRole("combobox", { name: "Workspace", exact: true }).selectOption("CLIMOPTIX");

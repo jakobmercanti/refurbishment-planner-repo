@@ -64,10 +64,11 @@ export interface CFDWorkerAdapter {
   readonly namespace?: string;
   readonly capabilities: {
     connected: boolean;
+    planAccess?: boolean;
     mesh: boolean;
     run: boolean;
     reason: string;
-    simulationQuota?: { remaining: number };
+    simulationQuota?: { remaining: number | null };
   };
   configurationIssue?(scenario: CFDScenario): string | undefined;
   reportIssue?(report: CFDReport, operation?: CFDOperation): string | undefined;

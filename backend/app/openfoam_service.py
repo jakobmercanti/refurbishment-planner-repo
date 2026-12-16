@@ -1,4 +1,4 @@
-"""Public-account, authenticated and quota-bounded single-runner CFD service."""
+"""Paid-account, authenticated and quota-bounded single-runner CFD service."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -22,6 +23,7 @@ from starlette.requests import Request
 
 from backend.app.cfd_mesh_inspection import MeshSectionRequest, inspection, inspection_response
 from backend.app.cfd_slice_service import SliceRequest, inventory, remove_result_files, slice_data
+from backend.app.commercial_entitlements import can_use_climoptix, climoptix_weekly_limit
 from backend.app.openfoam_case import LIMITS, Submission, validate_submission
 from backend.app.openfoam_runtime import JobCancelled, execute, runtime_available
 from backend.app.openfoam_telemetry import telemetry
@@ -31,7 +33,6 @@ from geometry.climoptix_models import Contract, Id
 TERMINAL = ("Completed", "Failed", "Cancelled", "Stale")
 ACTIVE_SQL = "('Queued','Meshing','MeshCheck','Running','Postprocess')"
 MAX_BODY = 4 * 1024**2
-FREE_COMPLETED_SIMULATIONS = 5
 logger = logging.getLogger(__name__)
 
 
@@ -111,17 +112,25 @@ class Store:
                 return case
         return None
 
-    def quota(self, owner: str) -> dict:
-        with self.connect() as db:
-            completed = db.execute(
-                "SELECT count(*) FROM simulation_completions WHERE owner=?", (owner,)
-            ).fetchone()[0]
-        return {
-            "tier": "free", "period": "lifetime", "limit": FREE_COMPLETED_SIMULATIONS,
-            "completed": completed, "remaining": max(0, FREE_COMPLETED_SIMULATIONS - completed),
-        }
+    @staticmethod
+    def weekly_quota(db, owner: str, weekly_limit: int | None) -> dict:
+        now = datetime.now(UTC)
+        start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=7)
+        completed = db.execute(
+            "SELECT count(*) FROM simulation_completions WHERE owner=? AND completed>=? AND completed<?",
+            (owner, start.timestamp(), end.timestamp()),
+        ).fetchone()[0]
+        return {"tier": "unlimited" if weekly_limit is None else "paid" if weekly_limit else "free",
+                "period": "week", "limit": weekly_limit, "completed": completed,
+                "remaining": None if weekly_limit is None else max(0, weekly_limit - completed),
+                "resetsAt": end.isoformat()}
 
-    def submit(self, owner: str, request: Submission, *, max_cpu: int | None = None, testing: bool = False):
+    def quota(self, owner: str, weekly_limit: int | None = 10) -> dict:
+        with self.connect() as db:
+            return self.weekly_quota(db, owner, weekly_limit)
+
+    def submit(self, owner: str, request: Submission, *, max_cpu: int | None = None, weekly_limit: int | None = 10):
         payload = request.model_dump_json()
         digest = hashlib.sha256(
             json.dumps(json.loads(payload), sort_keys=True, separators=(",", ":")).encode()
@@ -137,21 +146,16 @@ class Store:
                 return existing
             # Admission and completion accounting share SQLite's write lock.
             # One active job per owner reserves the final remaining completion.
-            if not testing and db.execute(
-                "SELECT count(*) FROM simulation_completions WHERE owner=?", (owner,)
-            ).fetchone()[0] >= FREE_COMPLETED_SIMULATIONS:
-                raise HTTPException(429, "Free tier limit reached: five completed simulations per account (lifetime).")
+            quota = self.weekly_quota(db, owner, weekly_limit)
+            if weekly_limit == 0:
+                raise HTTPException(403, "Climoptix requires an active paid plan. Choose a plan to run simulations.")
+            if quota["remaining"] == 0:
+                raise HTTPException(429, "Weekly allowance used: 10 completed simulations. Resets Monday 00:00 UTC. "
+                                    "Choose Climoptix Unlimited for unlimited simulations; price on request.")
             if db.execute(f"SELECT count(*) FROM jobs WHERE owner=? AND phase IN {ACTIVE_SQL}", (owner,)).fetchone()[0]:
                 raise HTTPException(409, "This account already has an active job. Wait or cancel it first.")
             if db.execute(f"SELECT count(*) FROM jobs WHERE phase IN {ACTIVE_SQL}").fetchone()[0] >= 4:
                 raise HTTPException(429, "The bounded worker queue is full.")
-            if (
-                not testing and db.execute(
-                    "SELECT count(*) FROM jobs WHERE owner=? AND created>?", (owner, time.time() - 86400)
-                ).fetchone()[0]
-                >= 20
-            ):
-                raise HTTPException(429, "Initial worker limit: 20 submissions per account per day.")
             if sum(p.stat().st_size for p in self.root.rglob("*") if p.is_file()) > 3 * 1000**3:
                 raise HTTPException(507, "Worker storage is full. Wait for automatic retention cleanup.")
             # Recheck AFTER idempotent lookup so a retry returns its accepted job.
@@ -279,14 +283,26 @@ def authenticate(authorization: str | None = Header(default=None)) -> VerifiedUs
 WorkerUser = Annotated[VerifiedUser, Depends(authenticate)]
 
 
+def account_plan(user: WorkerUser, authorization: str | None = Header(default=None)) -> dict:
+    if not user.email_confirmed or not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(403, "Sign in with a verified account to use Climoptix.")
+    try:
+        result = SupabaseREST().user_rpc(authorization[7:], "climoptix_entitlement")
+    except (SupabaseUnavailable, InvalidAccessToken):
+        raise HTTPException(503, "Paid plan access could not be verified. Retry when services recover.") from None
+    if (not isinstance(result, dict) or not isinstance(result.get("plan"), str)
+            or not isinstance(result.get("status"), str)):
+        raise HTTPException(503, "Paid plan access could not be verified.")
+    return result
+
+
+WorkerPlan = Annotated[dict, Depends(account_plan)]
+
+
 def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAPI:
     store = Store(root or Path(os.environ.get("CFD_DATA_ROOT", "/data/cfd")))
-    testing_email = os.environ.get("CFD_TEST_ACCOUNT_EMAIL", "").strip().casefold()
     stop = threading.Event()
     state = {"ready": False, "reason": "OpenFOAM runtime acceptance is pending.", "processors": 1}
-
-    def is_testing_account(user: VerifiedUser) -> bool:
-        return bool(testing_email and user.email_confirmed and user.email and user.email.casefold() == testing_email)
 
     def run_queue():
         try:
@@ -302,7 +318,7 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
                 processors=processors,
                 reason=(
                     f"OpenCFD v2312: steady isothermal SIMPLE; one job, up to {processors} processor(s), "
-                    "500,000 cells, 4 GB RAM and 15 minutes."
+                    "1,000,000 cells, 4 GB RAM and 15 minutes."
                     + (" Two-processor MPI is unavailable on this deployment; serial execution is validated."
                        if processors < 2 else "")
                 ),
@@ -413,13 +429,13 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
         # Public policy only: never expose a user's usage, identity or jobs.
         # A ready old private-preview image must not look like a public release.
         return JSONResponse({
-            "status": "ok", "release": "climoptix-public-free-1",
+            "status": "ok", "release": "climoptix-paid-weekly-1",
             "meshCheckPolicy": "native-quality-v2",
             "solverPolicy": "steady-bounded-rans-v1",
-            "executionReady": state["ready"], "access": "verified-accounts",
+            "executionReady": state["ready"], "access": "paid-accounts",
             "validatedProcessors": state["processors"] if state["ready"] else 0,
-            "freeTier": {
-                "period": "lifetime", "completedSimulationLimit": FREE_COMPLETED_SIMULATIONS,
+            "paidTier": {
+                "period": "week", "completedSimulationLimit": 10,
                 "maxCells": LIMITS["maxCells"], "maxProcessors": LIMITS["cpu"], "maxMemoryGb": LIMITS["memoryGb"],
             },
         }, status_code=200 if state["ready"] else 503)
@@ -427,34 +443,38 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
     prefix = "/climoptix/worker"
 
     @app.get(prefix + "/capabilities")
-    def capabilities(user: WorkerUser):
+    def capabilities(user: WorkerUser, plan: WorkerPlan):
         from backend.app.climoptix_adjoint import CAPABILITY
 
-        testing = is_testing_account(user)
-        quota = None if testing else store.quota(str(user.id))
-        can_submit = testing or bool(quota and quota["remaining"])
-        reason = state["reason"] if can_submit else (
-            "Free tier: all five completed simulations have been used. Setup and existing results remain available."
-        )
+        allowed = can_use_climoptix(plan["plan"], plan["status"])
+        quota = store.quota(str(user.id), climoptix_weekly_limit(plan["plan"], plan["status"]))
+        can_submit = allowed and quota["remaining"] != 0
+        reason = ("Climoptix requires an active paid plan. Paid plans include 10 simulations per week, "
+                  "up to 1,000,000 cells each. Climoptix Unlimited has pricing on request.") if not allowed else (
+            state["reason"] if can_submit else
+            "Weekly allowance used: 10 completed simulations. Resets Monday 00:00 UTC. "
+            "Climoptix Unlimited is available with pricing on request.")
         return {
             "connected": True,
+            "planAccess": allowed,
             "mesh": state["ready"] and can_submit,
             "run": state["ready"] and can_submit,
             "reason": reason,
             "namespace": str(user.id),
             "limits": {**LIMITS, "cpu": state["processors"]},
-            **({"testingMode": True} if testing else {"simulationQuota": quota}),
+            "simulationQuota": quota,
             "clearResults": True,
             "rotatedGrid": True,
             "optimisation": CAPABILITY,
         }
 
     @app.post(prefix + "/jobs")
-    def submit(body: Submission, user: WorkerUser):
+    def submit(body: Submission, user: WorkerUser, plan: WorkerPlan):
         if not state["ready"]:
             raise HTTPException(503, state["reason"])
         try:
-            row = store.submit(str(user.id), body, max_cpu=state["processors"], testing=is_testing_account(user))
+            row = store.submit(str(user.id), body, max_cpu=state["processors"],
+                               weekly_limit=climoptix_weekly_limit(plan["plan"], plan["status"]))
             return public_job(row, store.path(row["id"]))
         except ValueError as error:
             raise HTTPException(422, str(error)[:2000]) from None

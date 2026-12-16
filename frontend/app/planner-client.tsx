@@ -42,8 +42,8 @@ import { ADD_TO_PLAN_MODES, type AddToPlanMode } from "@/lib/addToPlanModes";
 import { formatLength, formatMeasurementText } from "@/lib/units";
 import type { FloorplanStyle } from "@/lib/floorplanStyles";
 import { DEFAULT_TOOLBAR_AVAILABILITY, DEFAULT_TOOLBAR_VISIBILITY, FLOORPLAN_TOOLBARS, VIEWER_TOOLBARS, type ToolbarId, type ToolbarVisibility } from "@/lib/toolbars";
-import { commercialRequest } from "@/lib/commercialApi";
-import { includesPlannerBuild, type PlanKey } from "@/lib/commercialCatalogue";
+import { currentSession } from "@/lib/commercialAuth";
+import { type PlanKey } from "@/lib/commercialCatalogue";
 import { DEFAULT_ELECTRICAL_LAYOUT, electricalObstacleIds, normalizeElectricalLayout } from "@/lib/electricalLayout";
 import type { ElectricalLayoutImportPlan } from "@/lib/electricalLayoutPackage";
 import { ServiceViewProvider, ServiceWindowTarget } from "@/components/ServiceViewContext";
@@ -93,7 +93,6 @@ export default function Home() {
   const [placement, setPlacement] = useState<PlacementRequest | null>(null);
   const [electricalLayoutRequest, setElectricalLayoutRequest] = useState(0);
   const [electricalStatus, setElectricalStatus] = useState<string | null>(null);
-  const [plannerBuildDemoMode, setPlannerBuildDemoMode] = useState(false);
   useEffect(() => {
     if (!placement) return;
     const key = (event: KeyboardEvent) => {
@@ -321,11 +320,6 @@ export default function Home() {
     local.setElectricalLayout(normalizeElectricalLayout(layout, electricalObstacleIds(rooms)));
   }
 
-  function openPlansDialog() {
-    setAccountInitialSection("plans");
-    setAccountOpen(true);
-  }
-
   function beginPlacement(request: PlacementRequest) {
     setViewerElementEditRequest(null);
     setPlacement(request);
@@ -342,35 +336,13 @@ export default function Home() {
     if (nextMode === "CLIMOPTIX" && !climoptixEnabled) {
       pendingClimoptix.current = true;
       try { sessionStorage.setItem(PENDING_WORKSPACE, "CLIMOPTIX"); } catch { /* Keep the choice in this page. */ }
-      setClimoptixAccountPrompt(true); setAccountInitialSection("account"); setAccountOpen(true); return;
+      let signedIn = false;
+      try { signedIn = !!(await currentSession()); } catch { /* Account dialog can retry. */ }
+      if (request !== workspaceRequest.current) return;
+      setClimoptixAccountPrompt(true); setAccountInitialSection(signedIn ? "plans" : "account"); setAccountOpen(true); return;
     }
     clearWorkspaceIntent();
-    let demoMode = false;
-    if (nextMode === "PLANNERBUILD") {
-      let available = false;
-      if (CATALOGUE_MANAGER_AVAILABLE && tierPreview !== null) {
-        available = includesPlannerBuild(tierPreview);
-        demoMode = !available;
-      } else {
-        try {
-          const summary = await commercialRequest<{ plan?: string; capabilities?: { canUsePlannerBuild?: boolean } }>("/summary");
-          available = summary.capabilities?.canUsePlannerBuild === true;
-          demoMode = !available;
-        } catch {
-          // Local planning and quotations must remain usable without account services.
-          demoMode = true;
-        }
-      }
-      // An older account lookup must never override a later workspace choice,
-      // including a direct return from the shared service/source editors.
-      if (request !== workspaceRequest.current) return;
-      if (!available && !demoMode) {
-        openPlansDialog();
-        return;
-      }
-    }
     setPlacement(null);
-    setPlannerBuildDemoMode(nextMode === "PLANNERBUILD" && demoMode);
     setWorkspaceMode(nextMode);
   }
 
@@ -677,7 +649,7 @@ export default function Home() {
       <header className="topbar">
         <div className="app-identity"><a className="brand" href="https://www.freefloorplan3d.com/" title="Return to FreeFloorplan3D website"><Image className="brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/planner-build-icon.png`} alt="FreeFloorplan3D" width={34} height={34} priority /><span>FreeFloorplan3D</span></a><ApplicationMenuBar onClimoptixMenuTarget={setCFDMenuTarget} buildingView={buildingView} onBuildingViewChange={changeBuildingView} roofAvailable={(roofPreview??building.roof).enabled!==false} onPrepareProject={local.prepareFile} onSaveProject={local.saveFile} onOpenProject={local.openFile} onOpenAssets={() => setAssetsOpen(true)} onOpenPrivacy={() => setPrivacyOpen(true)} room={demo.room} mode={mode} workspaceMode={workspaceMode} wallMode={wallMode} floorplanStyle={floorplanStyle} displayUnits={preferences.units} onDisplayUnitsChange={(units) => handlePreferencesChange({ ...appPreferences, units })} onOpenRoom={openRoomFile} onOpenCatalogue={() => setCatalogueOpen(true)} onOpenElectricalLayout={openElectricalLayout} onOpenCatalogueManager={(opener) => { setCatalogueManagerOpener(opener); setCatalogueManagerOpen(true); }} catalogueManagerAvailable={CATALOGUE_MANAGER_AVAILABLE} onWallModeChange={setWallMode} onFloorplanStyleChange={setFloorplanStyle} onExportFloorplan={() => setFloorplanExportRequest((current) => current + 1)} onSaveView={() => setViewerSaveViewRequest((current) => current + 1)} onAnnotate={() => setFloorplanAnnotateRequest((current) => current + 1)} onImportDrawing={handleImportDrawing} onOpenSettings={() => setSettingsOpen(true)} toolbars={mode === "EDITOR" ? FLOORPLAN_TOOLBARS : VIEWER_TOOLBARS} toolbarVisibility={visibleToolbars} toolbarAvailability={toolbarAvailability} onToggleToolbar={toggleToolbar} onShowAllToolbars={showAllToolbars} onHideAllToolbars={hideAllToolbars} /></div>
         <nav className="app-nav" aria-label="Project workflow">
-          <label className="workspace-mode-control"><span className="workspace-mode-label">Workspace</span><select className="workspace-mode-select" aria-label="Workspace" value={workspaceMode} onChange={(event) => void changeWorkspaceMode(event.target.value as "FLOORPLAN" | "PLANNERBUILD" | "CLIMOPTIX")}><option value="FLOORPLAN">Floorplan</option><option value="PLANNERBUILD">PlannerBuild</option><option value="CLIMOPTIX">{climoptixEnabled ? "Climoptix CFD" : "Climoptix CFD · free"}</option></select></label>
+          <label className="workspace-mode-control"><span className="workspace-mode-label">Workspace</span><select className="workspace-mode-select" aria-label="Workspace" value={workspaceMode} onChange={(event) => void changeWorkspaceMode(event.target.value as "FLOORPLAN" | "PLANNERBUILD" | "CLIMOPTIX")}><option value="FLOORPLAN">Floorplan</option><option value="PLANNERBUILD">PlannerBuild</option><option value="CLIMOPTIX">{climoptixEnabled ? "Climoptix CFD" : "Climoptix CFD · paid"}</option></select></label>
           {workspaceMode !== "CLIMOPTIX" && <div className="app-nav-modes" role="group" aria-label={workspaceMode === "FLOORPLAN" ? "Floorplan view" : "PlannerBuild view"}>
             {workspaceMode === "FLOORPLAN" ? <>
               <button aria-pressed={mode === "EDITOR"} className={mode === "EDITOR" ? "active" : ""} onClick={() => { setPlacement(null); setViewerOpeningEditRequest(null); setViewerElementEditRequest(null); setMode("EDITOR"); }}>2D</button>
@@ -773,13 +745,13 @@ export default function Home() {
       ) : null}
       </div>
       {climoptixEnabled && <section className="climoptix-screen" hidden={workspaceMode!=="CLIMOPTIX"} aria-hidden={workspaceMode!=="CLIMOPTIX"}><ClimoptixWorkspace openingNames={openingNames} openRequest={hvacCFDRequest && local.project.cfdScenarios?.some(study => study.id === hvacCFDRequest.id && !study.archived) ? hvacCFDRequest : null} active={workspaceMode==="CLIMOPTIX"} key={`${local.project.projectId}|${local.documentSession}`} project={local.project} apiUrl={API_URL} menuTarget={cfdMenuTarget} onChange={(next,checkpoint,groups,domain,copies)=>local.setCFDScenarios(next,scopeToken,checkpoint,groups,domain,copies)} onSelectScenario={id=>local.selectSharedScenario(id,scopeToken)} onUndo={undoProject} onRedo={redoProject} canUndo={local.canUndo} canRedo={local.canRedo} onEditBuilding={()=>{setPlacement(null);setMode("EDITOR");void changeWorkspaceMode("FLOORPLAN");}}/></section>}
-      <section className="planner-build-screen" hidden={workspaceMode !== "PLANNERBUILD"} aria-hidden={workspaceMode !== "PLANNERBUILD"}>{local.project ? <PlannerBuildWorkspace project={local.project} view={plannerBuildView} displayUnits={preferences.units} defaultCurrency={defaultCurrency} onQuotesChange={local.setQuotes} onSaveQuotes={local.saveQuotes} onActivitiesChange={(activities) => local.setPlannerBuild({ ...(local.project?.plannerBuild ?? { activities: [] }), activities })} demoMode={plannerBuildDemoMode} onDemoLimitReached={openPlansDialog} /> : <p className="pb-loading-state" role="status">Loading project data…</p>}</section>
+      <section className="planner-build-screen" hidden={workspaceMode !== "PLANNERBUILD"} aria-hidden={workspaceMode !== "PLANNERBUILD"}>{local.project ? <PlannerBuildWorkspace project={local.project} view={plannerBuildView} displayUnits={preferences.units} defaultCurrency={defaultCurrency} onQuotesChange={local.setQuotes} onSaveQuotes={local.saveQuotes} onActivitiesChange={(activities) => local.setPlannerBuild({ ...(local.project?.plannerBuild ?? { activities: [] }), activities })} /> : <p className="pb-loading-state" role="status">Loading project data…</p>}</section>
 {placement && <div className="placement-status" role="status"><strong>Placing {placement.obstacle.name}</strong><span><span className="placement-hint-desktop">Click to place · Esc or right-click to cancel{!placement.opening && (requiresWallMount(placement.obstacle) ? " · Snaps and aligns to a wall" : " · R to rotate")}</span><span className="placement-hint-touch">Tap to place</span></span><button type="button" className="review-style-button" onClick={() => setPlacement(null)}>Cancel</button></div>}
       {assetsOpen && local.project && <LocalAssetLibrary assets={local.project.assets} instances={local.project.assetInstances} apiUrl={API_URL} onImport={asset=>{if(local.isScopeCurrent(scopeToken))local.addAsset(asset);}} onChange={next=>{if(local.isScopeCurrent(scopeToken))local.setInstances(next);}} onClose={() => setAssetsOpen(false)} />}
       {privacyOpen && <PlannerPrivacyDialog onClose={() => setPrivacyOpen(false)} />}
       {!privacyOpen && <PlannerAnalyticsConsent />}
       {accountOpen && <AccountDialog onClose={closeAccountDialog} onSignedIn={() => { setAccountOpen(false); setClimoptixAccountPrompt(false); }} initialSection={accountInitialSection} beforeSignIn={local.carryGuestDraft}
-        notice={climoptixAccountPrompt ? "Climoptix free tier: five completed simulations per verified account (lifetime), up to 500,000 cells, 2 processors and 4 GB RAM. Sign in or create an account and verify your email. If already signed in, retry after the worker connection recovers." : undefined} />}
+        notice={climoptixAccountPrompt ? "Climoptix requires a paid plan: 10 completed simulations per week, up to 1,000,000 cells each. Climoptix Unlimited offers unlimited simulations with pricing on request. Sign in with a verified account to use your plan." : undefined} />}
       <CatalogueBrowser apiUrl={API_URL} open={catalogueOpen} displayUnits={preferences.units} onClose={() => setCatalogueOpen(false)} onInsert={insertCatalogueItem} />
       {CATALOGUE_MANAGER_AVAILABLE && <CatalogueManager apiUrl={API_URL} open={catalogueManagerOpen} opener={catalogueManagerOpener} layoutAnalysisToolbarVisible={toolbarAvailability["viewer-layout-analysis"]} onLayoutAnalysisToolbarVisibleChange={setLayoutAnalysisToolbarVisible} humanMockupToolbarVisible={toolbarAvailability["viewer-person"]} onHumanMockupToolbarVisibleChange={setHumanMockupToolbarVisible} uiSettings={uiSettings} onUiSettingsChange={setUiSettings} tierPreview={tierPreview} onTierPreviewChange={setTierPreview} onClose={() => setCatalogueManagerOpen(false)} />}
       <SettingsDialog open={settingsOpen} preferences={appPreferences} onChange={handlePreferencesChange} onClose={() => setSettingsOpen(false)} />

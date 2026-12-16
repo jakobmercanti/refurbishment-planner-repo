@@ -10,9 +10,15 @@ from backend.app.cfd_slice_service import view_root
 from backend.app.climoptix_provider import PreparationOnlyProvider
 from backend.app.openfoam_case import Submission, background_grid, compile_case, validate_submission
 from backend.app.openfoam_runtime import convergence, flow_balance, mesh_metrics
-from backend.app.openfoam_service import Store, authenticate, create_app
+from backend.app.openfoam_service import Store, account_plan, authenticate, create_app
 from backend.app.openfoam_smoke import fixture
 from backend.app.supabase_rest import VerifiedUser
+
+
+def paid_app(tmp_path):
+    app = create_app(tmp_path, start_runner=False)
+    app.dependency_overrides[account_plan] = lambda: {"plan": "starter", "status": "active"}
+    return app
 
 
 def test_generated_case_has_canonical_vent_regions_and_si_units(tmp_path):
@@ -33,7 +39,7 @@ def test_generated_case_has_canonical_vent_regions_and_si_units(tmp_path):
 
 @pytest.mark.parametrize('section,key,value', [
     ('resources', 'cpu', 3), ('resources', 'memoryGb', 5), ('resources', 'wallTimeMinutes', 16),
-    ('mesh', 'maxCells', 600000), ('physics', 'energy', True), ('physics', 'mode', 'transient'),
+    ('mesh', 'maxCells', 1000001), ('physics', 'energy', True), ('physics', 'mode', 'transient'),
     ('outputs', 'comfort', True), ('mesh', 'layers', {'enabled': True}),
 ])
 def test_policy_rejects_unsupported_or_unbounded_input(section, key, value):
@@ -108,7 +114,7 @@ def test_store_idempotency_conflict_owner_isolation_restart(tmp_path):
 
 
 def test_live_log_cursor_cancel_and_artifact_integrity(tmp_path):
-    app = create_app(tmp_path, start_runner=False)
+    app = paid_app(tmp_path)
     owner = VerifiedUser(uuid4(), 'allowed@example.com', True)
     app.dependency_overrides[authenticate] = lambda: owner
     app.state.worker['ready'] = True
@@ -135,7 +141,7 @@ def test_live_log_cursor_cancel_and_artifact_integrity(tmp_path):
 
 
 def test_auth_and_finite_body_are_fail_closed(tmp_path, monkeypatch):
-    app = create_app(tmp_path, start_runner=False)
+    app = paid_app(tmp_path)
     with TestClient(app) as client:
         assert client.get('/climoptix/worker/capabilities').status_code == 401
         assert client.post('/climoptix/worker/jobs', content='{"x":NaN}',
@@ -155,7 +161,7 @@ def test_auth_and_finite_body_are_fail_closed(tmp_path, monkeypatch):
 
 
 def test_complete_log_download_is_not_the_loaded_prefix_and_remains_owner_scoped(tmp_path):
-    app = create_app(tmp_path, start_runner=False)
+    app = paid_app(tmp_path)
     owner = VerifiedUser(uuid4(), 'owner@example.com', True)
     app.dependency_overrides[authenticate] = lambda: owner
     row = app.state.store.submit(str(owner.id), fixture())
@@ -226,7 +232,7 @@ def test_public_workspace_capabilities_require_verified_account(
         assert kwargs['require_confirmed_email'] is True
         return owner
     monkeypatch.setattr('backend.app.openfoam_service.SupabaseREST.verify_user', verify)
-    with TestClient(create_app(tmp_path, start_runner=False)) as client:
+    with TestClient(paid_app(tmp_path)) as client:
         response = client.get('/climoptix/worker/capabilities', headers={'Authorization': 'Bearer test-token'})
         assert response.status_code == status
         assert response.headers['cache-control'] == 'no-store'
@@ -284,7 +290,7 @@ def test_expired_artifacts_keep_idempotency_tombstone(tmp_path):
 
 
 def test_clear_results_is_scoped_retryable_and_keeps_completion_accounting(tmp_path):
-    app = create_app(tmp_path, start_runner=False)
+    app = paid_app(tmp_path)
     store = app.state.store
     account = VerifiedUser(uuid4(), 'allowed@example.com', True)
     app.dependency_overrides[authenticate] = lambda: account
@@ -365,3 +371,15 @@ End
 def test_invalid_final_equation_residuals_cannot_be_published_as_finite_evidence(value):
     with pytest.raises(ValueError, match="final linear residual"):
         convergence(f"Time = 1\nSolving for Ux, Initial residual = .01, Final residual = {value}", 1e-4, "laminar")
+
+
+def test_paid_one_million_cell_budget_is_supported_without_increasing_the_requested_mesh_size():
+    request = fixture()
+    before = request.scenario.mesh.baseCellMm
+    request.scenario.mesh.maxCells = 1_000_000
+    report = PreparationOnlyProvider().validate_scenario(request.project, request.scenario, request.clientRevision)
+    request.sourceHash = report["validation"]["sourceHash"]
+    request.configurationHash = report["validation"]["configurationHash"]
+    checked = validate_submission(request)
+    assert checked["validation"]["errors"] == 0
+    assert request.scenario.mesh.baseCellMm == before

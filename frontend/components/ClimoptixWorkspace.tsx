@@ -1548,7 +1548,7 @@ export function ClimoptixWorkspace({
         }} />}
       {limitDialog && <ConfirmationDialog title="Simulation limit reached" opener={limitDialog}
         fallbackFocus=".cfx-study-actions button"
-        message={<>You reached your limit of a total of 5 simulations, send us a message at <a href="mailto:info@climoptix.com">info@climoptix.com</a> to get a quote for the commercial version</>}
+        message={<>Your plan includes 10 completed simulations per week, resetting Monday at 00:00 UTC. Contact us at <a href="mailto:info@climoptix.com">info@climoptix.com</a> for Climoptix Unlimited, with unlimited simulations and pricing on request.</>}
         onCancel={() => setLimitDialog(null)} />}
       {clearing && <ClimoptixDeleteStudy name="" count={scenarios.length} opener={clearing} onCancel={() => setClearing(null)} onDelete={() => {
         if (scenarios.some(s => { const entry = jobs[s.id]; return entry?.submitting || entry?.dispatched || (entry?.job && !terminalJob(entry.job)); })) {

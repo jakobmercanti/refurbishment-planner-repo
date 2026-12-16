@@ -94,7 +94,7 @@ def default_setup(project: dict, original: Scenario, revision: str) -> Scenario:
     mesh.ventCellMm = mesh.openingCellMm = base
     mesh.snapToleranceMm = base / 2  # Native snapping tolerance = 2 local edge lengths.
     mesh.snapIterations = 30
-    mesh.targetCells, mesh.maxCells = 30000, 500000
+    mesh.targetCells, mesh.maxCells = 30000, 1_000_000
     mesh.refinements = []
     # Revalidate assignment types and the SAME geometry path used by Play.
     scenario = Scenario.model_validate(scenario.model_dump())

@@ -15,7 +15,7 @@ import { cfdProject, realPreparation } from "./climoptixFixtures";
 const project = cfdProject(), scenario = project.cfdScenarios![0], revision = "a".repeat(64);
 const report = realPreparation(JSON.parse(preparationRequestBody(project, scenario, revision)));
 const limits: WorkerCapabilities["limits"] = { cpu: 1, memoryGb: 4, wallTimeMinutes: 15, storageGb: 1, retentionDays: 3, maxCells: 500000, concurrentJobs: 1 };
-const worker = railwayCFDWorker("unused", { connected: true, mesh: true, run: true, namespace: crypto.randomUUID(), reason: "", limits });
+const worker = railwayCFDWorker("unused", { connected:true,planAccess:true, mesh: true, run: true, namespace: crypto.randomUUID(), reason: "", limits });
 
 test("explicit small sampling requests survive imports, duplication and real preparation", () => {
   for (const count of [1, 2, 3, 9, 15, 250]) {

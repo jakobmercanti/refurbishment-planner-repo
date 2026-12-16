@@ -19,14 +19,13 @@ import { currencySymbol, type CurrencyCode } from "@/lib/appPreferences";
 import { formatPlannerBuildArea, formatPlannerBuildLength } from "@/lib/plannerBuildPresentation";
 import { ViewToggle } from "@/components/ViewToggle";
 import { PlannerBuildDashboard } from "@/components/PlannerBuildDashboard";
-import { canAddPlannerActivityInDemo, PLANNER_BUILD_DEMO_MAX_ACTIVITIES } from "@/lib/freeModuleDemo";
 
 export type { PlannerBuildView } from "@/lib/plannerBuildView";
 import type { PlannerBuildView } from "@/lib/plannerBuildView";
 import dynamic from "next/dynamic";
 const QuoteGenerator = dynamic(() => import("@/components/QuoteGenerator").then(module => module.QuoteGenerator));
 import type { QuoteDocument } from "@/lib/quoteDocument";
-interface Props { project: ProjectDocument; view: PlannerBuildView; displayUnits: DisplayUnits; defaultCurrency?: CurrencyCode; onQuotesChange: (quotes: QuoteDocument[]) => void; onSaveQuotes?: (quotes: QuoteDocument[]) => Promise<void>; onActivitiesChange: (activities: PlannerBuildActivity[]) => void; demoMode?: boolean; onDemoLimitReached?: () => void }
+interface Props { project: ProjectDocument; view: PlannerBuildView; displayUnits: DisplayUnits; defaultCurrency?: CurrencyCode; onQuotesChange: (quotes: QuoteDocument[]) => void; onSaveQuotes?: (quotes: QuoteDocument[]) => Promise<void>; onActivitiesChange: (activities: PlannerBuildActivity[]) => void }
 type ActivityDraft = {
   activityId: string | null; name: string; startDate: string; endDate: string; colour: string; category: string;
   roomId: string; progress: number; notes: string; type: PlannerBuildActivityType; status: PlannerBuildActivity["status"];
@@ -74,7 +73,7 @@ function activityTypeMark(type: PlannerBuildActivityType, currency: string = "GB
   return type === "payment" ? currencySymbol(currency) : ({ milestone: "◆", delivery: "↓", inspection: "✓", decision: "?", waiting: "Ⅱ", appointment: "◷" } as Partial<Record<PlannerBuildActivityType, string>>)[type] ?? "•";
 }
 
-export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuotes, onActivitiesChange, defaultCurrency = "GBP", demoMode = false, onDemoLimitReached }: Props) {
+export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuotes, onActivitiesChange, defaultCurrency = "GBP" }: Props) {
   const activities = project.plannerBuild?.activities ?? EMPTY_ACTIVITIES;
   const rooms = project.rooms;
   const metrics = useMemo(() => calculatePlannerBuildMetrics(project), [project]);
@@ -159,12 +158,10 @@ export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuo
   }
   function openEditor(activity?: PlannerBuildActivity) { setSelectedId(activity?.activityId ?? null); setDraft(newDraft(activity, undefined, defaultCurrency)); setAddStep(null); setFormError(""); }
   function startAdd() {
-    if (!canAddPlannerActivityInDemo(demoMode, activities.length)) { onDemoLimitReached?.(); return; }
     setAddStep("CHOICE"); setLibrarySearch(""); setLibraryCategory("ALL"); setFormError("");
   }
   function openCustomDraft() { setAddStep(null); setDraft(newDraft(undefined, undefined, defaultCurrency)); setSelectedId(null); setFormError(""); }
   function openDeliveryDraft() {
-    if (!canAddPlannerActivityInDemo(demoMode, activities.length)) { onDemoLimitReached?.(); return; }
     setAddStep(null); setDraft({ ...newDraft(undefined, undefined, defaultCurrency), type: "delivery", category: "PROCUREMENT" }); setSelectedId(null); setFormError("");
   }
   function openTemplateDraft(template: PlannerBuildActivityTemplate) { setAddStep(null); setDraft(newDraft(undefined, template, defaultCurrency)); setSelectedId(null); setFormError(""); }
@@ -187,11 +184,6 @@ export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuo
     if (dependencies.length !== draft.dependencyIds.length) { setFormError("A dependency cannot point to the same activity twice or to itself."); return; }
     if (dependencies.some((id) => wouldCreateDependencyCycle(activities, activityId, id))) { setFormError("That dependency would create a circular schedule."); return; }
     const existing = activities.find((item) => item.activityId === draft.activityId);
-    if (!existing && !canAddPlannerActivityInDemo(demoMode, activities.length)) {
-      setDraft(null);
-      onDemoLimitReached?.();
-      return;
-    }
     const savedStatus = draft.actualEndDate ? "completed" : draft.status;
     const item: PlannerBuildActivity = {
       activityId, name: draft.name.trim().slice(0, 200), startDate, endDate,
@@ -239,7 +231,6 @@ export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuo
     const original = activities.find((item) => item.activityId === activityId);
     setActivityContextMenu(null);
     if (!original) return;
-    if (!canAddPlannerActivityInDemo(demoMode, activities.length)) { onDemoLimitReached?.(); return; }
     let copyNumber = 1;
     let name = "";
     do {
@@ -512,7 +503,6 @@ export function PlannerBuildWorkspace({ project, view, onQuotesChange, onSaveQuo
       </div>}
   </>;
   return <div className="planner-build-content">
-    {demoMode && view !== "QUOTE" && <div className="pb-free-demo-banner" role="status"><span>PlannerBuild demo · {activities.length}/{PLANNER_BUILD_DEMO_MAX_ACTIVITIES} activities saved. Studio includes the full module with unlimited activities.</span><button type="button" className="pb-secondary-button" onClick={onDemoLimitReached}>See plans</button></div>}
     <div hidden={view === "QUOTE"}>{rendered}</div>
     <div hidden={view !== "QUOTE"}><QuoteGenerator key={project.projectId} project={project} defaultCurrency={defaultCurrency} onQuotesChange={onQuotesChange} onSaveQuotes={onSaveQuotes} /></div>
     {view !== "QUOTE" && activityContextMenu && activities.some((item) => item.activityId === activityContextMenu.activityId) && <div className="floorplan-context-menu pb-activity-context-menu" role="group" aria-label="Activity actions" style={{ left: activityContextMenu.x, top: activityContextMenu.y }} onContextMenu={(event) => event.preventDefault()}>
