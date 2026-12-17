@@ -59,7 +59,7 @@ test('normal Plans uses the proven plain navigation without app assets or framew
   assert.match(PLANS_PAGE_VERSION, /^plans-\d{8}-v\d+$/);
   const html = await response.text();
   assert.ok(!html.includes('/_next/'));
-  assert.ok(html.includes('Continue with Studio'));
+  assert.ok(html.includes('Continue with Pro'));
   assert.ok(html.includes('Compare plans'));
   assert.ok(html.match(/data-plan="free"[\s\S]*?<li>Electrical Layout module<\/li>/));
   assert.ok(html.includes('No account is required for these local tools.'));
@@ -67,8 +67,8 @@ test('normal Plans uses the proven plain navigation without app assets or framew
   assert.ok(html.includes('<li>Energy &amp; Insulation / EPC retrofit planning</li>'));
   assert.ok(html.includes('do not produce an official EPC'));
   assert.doesNotMatch(html, /AI render|Medium renders|High renders|render packs|rendering allowance/i);
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 5);
-  for (const tier of ['starter', 'pro', 'studio']) {
+  assert.equal((html.match(/<article class="card/g) ?? []).length, 3);
+  for (const tier of ['studio']) {
     assert.ok(html.includes(`name="plan" value="${tier}"`));
   }
   assert.ok(!html.includes('checkout directly'));
@@ -105,16 +105,16 @@ test('plain normal plans use live catalogue data safely and fall back on service
   try {
     globalThis.fetch = async url => {
       assert.equal(String(url), env.ENGINEERING_API_ORIGIN + '/commercial/catalogue');
-      return Response.json({ plans: [{ plan_key: 'starter', name:'<script>unsafe</script>', monthly_price_pence:1090, storage_limit_bytes:1024**3, asset_limit:1, project_limit:2, included_medium:3, included_high:0 }], packs:[], billing_enabled:true });
+      return Response.json({ plans: [{ plan_key: 'studio', name:'<script>unsafe</script>', monthly_price_pence:3099, storage_limit_bytes:1024**3, asset_limit:1, project_limit:2, included_medium:3, included_high:0 }], packs:[], billing_enabled:true });
     };
     const html = await (await worker.fetch(new Request(origin + '/planner/plans/'), env)).text();
-    assert.ok(html.includes('£10.90'));
-    assert.ok(html.includes('&lt;script&gt;unsafe&lt;/script&gt;'));
+    assert.ok(html.includes('£30.99'));
+    assert.ok(!html.includes('unsafe')); // Public product labels are fixed, even on stale/malicious catalogue responses.
     assert.ok(!html.includes('<script>unsafe</script>'));
     globalThis.fetch = async () => { throw new Error('Offline'); };
     const fallback = await (await worker.fetch(new Request(origin + '/planner/plans/'), env)).text();
-    assert.ok(fallback.includes('£9.90'));
-    assert.ok(fallback.includes('name="plan" value="starter"'));
+    assert.ok(fallback.includes('£29.99'));
+    assert.ok(fallback.includes('name="plan" value="studio"'));
   } finally { globalThis.fetch = previous; }
 });
 test('plain plans test bypasses app assets, disables caching and wires every tier', async () => {
@@ -127,11 +127,11 @@ test('plain plans test bypasses app assets, disables caching and wires every tie
   const html = await response.text();
   assert.ok(!html.includes('/_next/'));
   assert.ok(html.includes('plans-test-20261002-v1'));
-  for (const tier of ['starter', 'pro', 'studio']) {
+  for (const tier of ['studio']) {
     assert.ok(html.includes(`href="/planner/checkout/?plan=${tier}"`));
     assert.ok(html.includes(`name="plan" value="${tier}"`));
   }
-  assert.equal((html.match(/action="\/planner\/checkout\/" method="get"/g) ?? []).length, 3);
+  assert.equal((html.match(/action="\/planner\/checkout\/" method="get"/g) ?? []).length, 1);
   const head = await worker.fetch(new Request(origin + '/planner/plans-test/', { method: 'HEAD' }), env);
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');

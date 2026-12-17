@@ -17,7 +17,9 @@ class StripeUnavailable(RuntimeError):
     """Billing is not configured or Stripe could not complete the request."""
 
 
+# All historical prices must remain recognisable for existing subscribers.
 PLAN_KEYS = ("starter", "pro", "studio")
+PURCHASABLE_PLAN_KEYS = ("studio",)  # Stable £29.99 price; public name is Pro.
 PACK_KEYS = ("medium_1", "medium_10", "medium_50", "medium_100", "high_1", "high_10", "high_50", "high_100")
 
 
@@ -37,15 +39,16 @@ class StripeGateway:
     def billing_enabled(self) -> bool:
         if not self.configured or not self.webhook_secret:
             return False
-        return all(
-            re.fullmatch(r"price_[A-Za-z0-9]+", os.getenv(f"STRIPE_PRICE_{key.upper()}", "").strip())
-            for key in (*PLAN_KEYS, *PACK_KEYS)
-        )
+        try:
+            return all(self.price_id(key) for key in (*PURCHASABLE_PLAN_KEYS, *PACK_KEYS))
+        except StripeUnavailable:
+            return False
 
     def price_id(self, key: str) -> str:
         if key not in (*PLAN_KEYS, *PACK_KEYS):
             raise ValueError("Unknown fixed product key.")
-        value = os.getenv(f"STRIPE_PRICE_{key.upper()}", "").strip()
+        value = (os.getenv("STRIPE_PRICE_PRO_CURRENT") or os.getenv("STRIPE_PRICE_STUDIO", "")).strip() \
+            if key == "studio" else os.getenv(f"STRIPE_PRICE_{key.upper()}", "").strip()
         if not re.fullmatch(r"price_[A-Za-z0-9]+", value):
             raise StripeUnavailable("Stripe price IDs are not configured for the selected product.")
         return value
@@ -95,6 +98,8 @@ class StripeGateway:
         metadata: dict[str, str],
         idempotency_key: str,
     ) -> dict[str, Any]:
+        if price_key not in (*PURCHASABLE_PLAN_KEYS, *PACK_KEYS):
+            raise StripeUnavailable("This plan is no longer offered. Choose Pro from the plans page.")
         if not self.webhook_secret:
             raise StripeUnavailable("Stripe webhooks must be configured before checkout can be enabled.")
         price_id = self.price_id(price_key)
@@ -153,7 +158,13 @@ class StripeGateway:
         item = data[0]
         price = item.get("price")
         price_id = price.get("id") if isinstance(price, dict) else price
-        plan = next((key for key in PLAN_KEYS if self.price_id(key) == price_id), None)
+        # The current public Pro and historical Studio price share the same
+        # entitlement key, without repricing or losing older subscriptions.
+        plan = next((key for key in PLAN_KEYS if isinstance(price_id, str)
+                     and re.fullmatch(r"price_[A-Za-z0-9]+", price_id)
+                     and price_id in {os.getenv(name, "").strip() for name in
+                                      (("STRIPE_PRICE_PRO_CURRENT", "STRIPE_PRICE_STUDIO") if key == "studio"
+                                       else (f"STRIPE_PRICE_{key.upper()}",))}), None)
         if plan is None:
             raise StripeUnavailable("Subscription price is outside the configured catalogue.")
         return (

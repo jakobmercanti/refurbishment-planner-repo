@@ -1,8 +1,9 @@
 import { commercialRequest } from "./commercialApi";
 import { currentSession } from "./commercialAuth";
+import { purchasablePlan } from "./commercialCatalogue";
 
-export function paidPlan(value: string | null): "starter" | "pro" | "studio" | null {
-  return value === "starter" || value === "pro" || value === "studio" ? value : null;
+export function paidPlan(value: string | null): "studio" | null {
+  return purchasablePlan(value);
 }
 
 export function stripeDestination(value: unknown): string {
@@ -16,7 +17,7 @@ export function stripeDestination(value: unknown): string {
 
 export async function prepareBillingNavigation(plan: string | null, portal = false): Promise<string | null> {
   const selected = paidPlan(plan);
-  if (!selected && !portal) throw new Error("Choose Starter, Pro or Studio from the plans page first.");
+  if (!selected && !portal) throw new Error("Choose Pro from the plans page, or request a quote for Climoptix Unlimited.");
   if (!await currentSession()) return null;
   const summary = await commercialRequest<{ status: string }>("/summary");
   const active = summary.status === "active" || summary.status === "trialing";

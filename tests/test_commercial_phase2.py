@@ -297,7 +297,7 @@ def test_subscription_uses_current_price_and_supports_stripe_billing_period_vers
 
 @pytest.mark.parametrize(
     ("price_key", "mode", "expected_price_pence"),
-    [("pro", "subscription", 1999), ("medium_1", "payment", 50)],
+    [("studio", "subscription", 2999), ("medium_1", "payment", 50)],
 )
 def test_stripe_checkout_uses_matching_price_and_managed_payments(
     monkeypatch: pytest.MonkeyPatch, price_key: str, mode: str, expected_price_pence: int
@@ -353,7 +353,7 @@ def test_stripe_checkout_uses_matching_price_and_managed_payments(
 def test_stripe_checkout_rejects_a_mispriced_price_id(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_example")
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-    monkeypatch.setenv("STRIPE_PRICE_PRO", "price_example")
+    monkeypatch.setenv("STRIPE_PRICE_STUDIO", "price_example")
     gateway = StripeGateway()
     checkout_created = False
 
@@ -379,14 +379,14 @@ def test_stripe_checkout_rejects_a_mispriced_price_id(monkeypatch: pytest.Monkey
     monkeypatch.setattr(gateway, "request", request)
     with pytest.raises(StripeUnavailable):
         gateway.create_checkout(
-            price_key="pro",
+            price_key="studio",
             mode="subscription",
-            expected_price_pence=1999,
+            expected_price_pence=2999,
             user_id="user-example",
             email=None,
             success_url="https://example.test/success",
             cancel_url="https://example.test/cancel",
-            metadata={"plan_key": "pro"},
+            metadata={"plan_key": "studio"},
             idempotency_key="checkout-test",
         )
 
@@ -395,20 +395,20 @@ def test_stripe_checkout_rejects_a_mispriced_price_id(monkeypatch: pytest.Monkey
 
 def test_stripe_checkout_requires_a_webhook_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_example")
-    monkeypatch.setenv("STRIPE_PRICE_PRO", "price_example")
+    monkeypatch.setenv("STRIPE_PRICE_STUDIO", "price_example")
     monkeypatch.delenv("STRIPE_WEBHOOK_SECRET", raising=False)
     gateway = StripeGateway()
 
     with pytest.raises(StripeUnavailable, match="webhooks must be configured"):
         gateway.create_checkout(
-            price_key="pro",
+            price_key="studio",
             mode="subscription",
-            expected_price_pence=1999,
+            expected_price_pence=2999,
             user_id="user-example",
             email=None,
             success_url="https://example.test/success",
             cancel_url="https://example.test/cancel",
-            metadata={"plan_key": "pro"},
+            metadata={"plan_key": "studio"},
             idempotency_key="checkout-test",
         )
 

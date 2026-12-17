@@ -1,4 +1,12 @@
+// Historical keys remain valid for existing subscriptions. Studio is now sold as Pro.
 export type PlanKey = "free" | "starter" | "pro" | "studio" | "climoptix_unlimited";
+export type OfferedPlanKey = "free" | "studio" | "climoptix_unlimited";
+export const PLAN_DISPLAY_NAMES: Record<PlanKey, string> = {
+  free: "Free", starter: "Legacy Starter", pro: "Legacy Pro", studio: "Pro", climoptix_unlimited: "Climoptix Unlimited",
+};
+export function purchasablePlan(value: string | null): "studio" | null {
+  return value === "studio" || value === "pro" ? "studio" : null;
+}
 
 export function includesPlannerBuild(_planKey: PlanKey): boolean {
   void _planKey; // Preserve the catalogue helper signature; local PlannerBuild has no plan gate.
@@ -6,7 +14,7 @@ export function includesPlannerBuild(_planKey: PlanKey): boolean {
 }
 
 export type CommercialPlan = {
-  plan_key: PlanKey;
+  plan_key: OfferedPlanKey;
   name: string;
   monthly_price_pence: number;
   price_on_request?: boolean;
@@ -54,30 +62,8 @@ export const FALLBACK_PLANS: CommercialPlan[] = [
     description: "Everything you need to create and save floorplans locally.",
   },
   {
-    plan_key: "starter",
-    name: "Starter",
-    monthly_price_pence: 990,
-    storage_limit_bytes: 10 * gibibyte,
-    asset_limit: 100,
-    project_limit: 50,
-    included_medium: 10,
-    included_high: 0,
-    description: "For occasional cloud backup and private project storage.",
-  },
-  {
-    plan_key: "pro",
-    name: "Pro",
-    monthly_price_pence: 1999,
-    storage_limit_bytes: 50 * gibibyte,
-    asset_limit: 500,
-    project_limit: 250,
-    included_medium: 30,
-    included_high: 5,
-    description: "For regular projects and larger asset libraries.",
-  },
-  {
     plan_key: "studio",
-    name: "Studio",
+    name: "Pro",
     monthly_price_pence: 2999,
     storage_limit_bytes: 100 * gibibyte,
     asset_limit: 1000,
@@ -127,7 +113,7 @@ function planFromRemote(fallback: CommercialPlan, remote: unknown): CommercialPl
   if (!isRecord(remote)) return fallback;
   return {
     ...fallback,
-    name: typeof remote.name === "string" && remote.name.trim() ? remote.name : fallback.name,
+    name: fallback.name, // Stable public labels also protect against stale pre-consolidation catalogues.
     monthly_price_pence: finiteNonNegative(remote.monthly_price_pence, fallback.monthly_price_pence),
     storage_limit_bytes: finiteNonNegative(remote.storage_limit_bytes, fallback.storage_limit_bytes),
     asset_limit: finiteNonNegative(remote.asset_limit, fallback.asset_limit),
@@ -173,18 +159,16 @@ export function resolveCommercialCatalogue(value: unknown): CommercialCatalogue 
 
 export type PlanComparisonRow = {
   label: string;
-  values: Record<PlanKey, string>;
+  values: Record<OfferedPlanKey, string>;
   help?: "saving" | "storage" | "assets" | "electrical" | "heating" | "energy";
 };
 
 export type PlanComparisonSection = { title: string; rows: PlanComparisonRow[] };
 
 export function buildPlanComparison(plans: CommercialPlan[]): PlanComparisonSection[] {
-  const byKey = Object.fromEntries(plans.map((plan) => [plan.plan_key, plan])) as Record<PlanKey, CommercialPlan>;
-  const value = (select: (plan: CommercialPlan) => string): Record<PlanKey, string> => ({
+  const byKey = Object.fromEntries(plans.map((plan) => [plan.plan_key, plan])) as Record<OfferedPlanKey, CommercialPlan>;
+  const value = (select: (plan: CommercialPlan) => string): Record<OfferedPlanKey, string> => ({
     free: select(byKey.free),
-    starter: select(byKey.starter),
-    pro: select(byKey.pro),
     studio: select(byKey.studio),
     climoptix_unlimited: select(byKey.climoptix_unlimited),
   });

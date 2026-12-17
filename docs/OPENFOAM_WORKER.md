@@ -79,7 +79,7 @@ payload or artifacts, so late retries cannot create another paid execution.
 ### Paid weekly allowance — 16 December 2026
 
 PlannerBuild is free and unlimited without sign-in. Climoptix compute requires
-an active Starter, Pro, Studio or Climoptix Unlimited subscription with a verified
+an active Pro (internal key `studio`) or Climoptix Unlimited subscription with a verified
 email. Standard paid plans include ten completed simulations per UTC calendar
 week (Monday 00:00 to Monday 00:00), shared across all projects and devices.
 Climoptix Unlimited has no simulation-count allowance or daily submission cap;
@@ -108,7 +108,7 @@ negotiated Unlimited contract only after commercial agreement by setting that
 account's commercial subscription to `climoptix_unlimited`, active, with the
 agreed period dates and no fixed-price Stripe subscription reference. Never
 assign it from the browser or a contact request. Fixed-price checkout continues
-to support Starter/Pro/Studio only. Existing prices and cloud allowances stay.
+to support Pro only. Retired Starter and former Pro subscriptions remain recognisable with their original prices and allowances; `listed=false` removes an offer from sale without disabling its existing entitlements. The 17 December consolidation retains the Studio key and £29.99 catalogue price for the renamed Pro offer.
 
 
 ### Paid-plan audit — 17 December 2026

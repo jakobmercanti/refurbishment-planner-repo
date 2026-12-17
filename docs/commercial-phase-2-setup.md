@@ -69,7 +69,7 @@ Add bucket lifecycle rules expiring objects with the prefixes `temporary/render-
 
 ## Stripe test mode
 
-Create GBP prices matching the catalogue rows seeded by the migration: Starter £9.90/month, Pro £19.99/month, Studio £29.99/month; medium packs £0.50/£4.49/£19.99/£34.99 and high packs £0.99/£8.99/£39.99/£69.99 for quantities 1/10/50/100. Set each `STRIPE_PRICE_*` to its matching Stripe Price ID and configure `STRIPE_SECRET_KEY` with a test key. Set `STRIPE_WEBHOOK_SECRET` from a webhook endpoint pointed at:
+The current public offer is Free, Pro £29.99/month and Climoptix Unlimited by quote. Pro retains the internal `studio` entitlement key. Apply `202612170001_consolidate_pro_offer.sql` to hide the retired Starter and old Pro offers without revoking existing subscribers. Set `STRIPE_PRICE_PRO_CURRENT` to the £29.99 monthly GBP price; retain historical `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PRO` and `STRIPE_PRICE_STUDIO` values for subscription reconciliation. Archive retired checkout prices in Stripe without canceling subscriptions. The quote-only plan has no self-service price. Render packs remain medium packs £0.50/£4.49/£19.99/£34.99 and high packs £0.99/£8.99/£39.99/£69.99 for quantities 1/10/50/100. Set each `STRIPE_PRICE_*` to its matching Stripe Price ID and configure `STRIPE_SECRET_KEY` with a test key. Set `STRIPE_WEBHOOK_SECRET` from a webhook endpoint pointed at:
 
 `https://www.freefloorplan3d.com/planner/engineering-api/commercial/stripe/webhook`
 

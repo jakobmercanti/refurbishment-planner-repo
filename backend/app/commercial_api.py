@@ -22,7 +22,7 @@ from sqlalchemy import select
 from backend.app.commercial_entitlements import can_use_climoptix, can_use_electrical_layout, can_use_planner_build
 from backend.app.project_privacy import cloud_project_document
 from backend.app.r2_storage import R2Unavailable, key_in_namespace, r2_storage
-from backend.app.stripe_gateway import PACK_KEYS, PLAN_KEYS, StripeUnavailable, stripe_gateway
+from backend.app.stripe_gateway import PACK_KEYS, PLAN_KEYS, PURCHASABLE_PLAN_KEYS, StripeUnavailable, stripe_gateway
 from backend.app.supabase_rest import InvalidAccessToken, SupabaseREST, SupabaseUnavailable, VerifiedUser, supabase_rest
 from database.catalog import SessionLocal
 from database.models import FurnitureCategoryRecord, FurnitureItemRecord
@@ -131,7 +131,7 @@ class Ai3DGenerationBody(BaseModel):
 
 class CheckoutBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    product_key: str = Field(pattern=r"^(starter|pro|studio|medium_(1|10|50|100)|high_(1|10|50|100))$")
+    product_key: str = Field(pattern=r"^(studio|medium_(1|10|50|100)|high_(1|10|50|100))$")
 
 
 def _http_for_supabase(error: SupabaseUnavailable) -> HTTPException:
@@ -508,6 +508,7 @@ def catalogue() -> dict[str, Any]:
                     "included_medium,included_high,price_on_request"
                 ),
                 "active": "eq.true",
+                "listed": "eq.true",
                 "order": "monthly_price_pence.asc",
             },
         )
@@ -526,7 +527,8 @@ def catalogue() -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="The product catalogue is temporarily unavailable.")
     return {
         "currency": "GBP",
-        "plans": plans,
+        "plans": [plan for plan in plans if isinstance(plan, dict)
+                  and plan.get("plan_key") in ("free", *PURCHASABLE_PLAN_KEYS, "climoptix_unlimited")],
         "packs": packs,
         "billing_enabled": stripe_gateway().billing_enabled,
         "cloud_enabled": db.database_configured,
@@ -1340,14 +1342,15 @@ def create_checkout(
             )
         )
         mode, metadata = "payment", {"credit_pack_key": key}
-    elif key in PLAN_KEYS:
+    elif key in PURCHASABLE_PLAN_KEYS:
         state = _db_call(lambda: db.rpc("commercial_summary", {"p_user_id": str(user.id)}))
         if isinstance(state, dict) and state.get("status") in {"active", "trialing"}:
             raise HTTPException(status_code=409, detail="Manage an active subscription through the billing portal.")
         product_rows = _db_call(
             lambda: db.select(
                 "commercial_plans",
-                {"select": "monthly_price_pence", "plan_key": f"eq.{key}", "active": "eq.true", "limit": "1"},
+                {"select": "monthly_price_pence", "plan_key": f"eq.{key}", "active": "eq.true",
+                 "listed": "eq.true", "limit": "1"},
             )
         )
         mode, metadata = "subscription", {"plan_key": key}

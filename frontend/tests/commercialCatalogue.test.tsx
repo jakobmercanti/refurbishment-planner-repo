@@ -38,12 +38,10 @@ test("fallback offer contains the approved plans and quote-only tier and render 
   assert.equal(includesPlannerBuild("studio"), true);
   for (const plan of ["free", "starter", "pro"] as const) assert.equal(includesPlannerBuild(plan), true);
   assert.deepEqual(FALLBACK_PLANS.map((plan) => [plan.plan_key, plan.monthly_price_pence]), [
-    ["free", 0], ["starter", 990], ["pro", 1999], ["studio", 2999], ["climoptix_unlimited", 0],
+    ["free", 0], ["studio", 2999], ["climoptix_unlimited", 0],
   ]);
   assert.deepEqual(FALLBACK_PLANS.map((plan) => [plan.storage_limit_bytes, plan.asset_limit, plan.project_limit, plan.included_medium, plan.included_high]), [
     [0, 0, 0, 0, 0],
-    [10 * 1024 ** 3, 100, 50, 10, 0],
-    [50 * 1024 ** 3, 500, 250, 30, 5],
     [100 * 1024 ** 3, 1000, 1000, 60, 15],
     [100 * 1024 ** 3, 1000, 1000, 60, 15],
   ]);
@@ -57,7 +55,7 @@ test("live catalogue values override fallback without gating electrical module a
   const catalogue = resolveCommercialCatalogue({
     plans: [
       { plan_key: "free", name: "Free", monthly_price_pence: 0, storage_limit_bytes: 0, asset_limit: 0, project_limit: 0, included_medium: 0, included_high: 0 },
-      { plan_key: "starter", name: "Starter", monthly_price_pence: 1090, storage_limit_bytes: 10 * 1024 ** 3, asset_limit: 120, project_limit: 55, included_medium: 12, included_high: 0 },
+      { plan_key: "studio", name: "Studio", monthly_price_pence: 3099, storage_limit_bytes: 100 * 1024 ** 3, asset_limit: 1200, project_limit: 1050, included_medium: 60, included_high: 15 },
     ],
     packs: [],
     billing_enabled: true,
@@ -65,9 +63,9 @@ test("live catalogue values override fallback without gating electrical module a
   });
   assert.equal(catalogue.serviceAvailable, true);
   assert.equal(catalogue.billingEnabled, true);
-  assert.equal(catalogue.plans.find((plan) => plan.plan_key === "starter")?.monthly_price_pence, 1090);
-  assert.equal(catalogue.plans.find((plan) => plan.plan_key === "starter")?.asset_limit, 120);
-  assert.equal(catalogue.availablePlanKeys.has("studio"), false);
+  assert.equal(catalogue.plans.find((plan) => plan.plan_key === "studio")?.monthly_price_pence, 3099);
+  assert.equal(catalogue.plans.find((plan) => plan.plan_key === "studio")?.asset_limit, 1200);
+  assert.equal(catalogue.availablePlanKeys.has("studio"), true);
   assert.equal(catalogue.packs.length, 0);
 });
 
@@ -80,13 +78,13 @@ test("comparison table includes the Electrical Layout module on every plan and u
     assert.ok(result, `missing ${label} comparison row`);
     return result.values;
   };
-  assert.deepEqual(row("Cloud", "Private cloud storage"), { free: "—", starter: "10 GB", pro: "50 GB", studio: "100 GB", climoptix_unlimited: "100 GB" });
-  assert.deepEqual(row("Cloud", "Cloud projects"), { free: "—", starter: "50", pro: "250", studio: "1,000", climoptix_unlimited: "1,000" });
+  assert.deepEqual(row("Cloud", "Private cloud storage"), { free: "—", studio: "100 GB", climoptix_unlimited: "100 GB" });
+  assert.deepEqual(row("Cloud", "Cloud projects"), { free: "—", studio: "1,000", climoptix_unlimited: "1,000" });
   for (const label of ["Heating Layout module", "Energy & Insulation / EPC retrofit planning"]) {
-    assert.deepEqual(row("Other", label), { free: "Included", starter: "Included", pro: "Included", studio: "Included", climoptix_unlimited: "Included" });
+    assert.deepEqual(row("Other", label), { free: "Included", studio: "Included", climoptix_unlimited: "Included" });
   }
   assert.ok(!sections.some((section) => /render/i.test(section.title)));
-  assert.deepEqual(row("Other", "Electrical Layout module"), { free: "Included", starter: "Included", pro: "Included", studio: "Included", climoptix_unlimited: "Included" });
+  assert.deepEqual(row("Other", "Electrical Layout module"), { free: "Included", studio: "Included", climoptix_unlimited: "Included" });
   assert.deepEqual(row("Other", "Full PlannerBuild project-planning module"), Object.fromEntries(FALLBACK_PLANS.map(plan=>[plan.plan_key,"Free · unlimited activities"])));
 
 });
@@ -94,8 +92,18 @@ test("comparison table includes the Electrical Layout module on every plan and u
 
 test("Climoptix is paid-only, weekly and bounded per simulation while the custom tier is quote-only",()=>{
   const section=buildPlanComparison(FALLBACK_PLANS).find(section=>section.title==="Climoptix CFD")!;
-  assert.deepEqual(section.rows[0].values,{free:"Not included",starter:"10",pro:"10",studio:"10",climoptix_unlimited:"Unlimited"});
+  assert.deepEqual(section.rows[0].values,{free:"Not included",studio:"10",climoptix_unlimited:"Unlimited"});
   assert.equal(section.rows[1].values.free,"—");
-  assert.equal(section.rows[1].values.starter,"1,000,000");
+  assert.equal(section.rows[1].values.studio,"1,000,000");
   assert.equal(FALLBACK_PLANS.find(plan=>plan.plan_key==="climoptix_unlimited")?.price_on_request,true);
+});
+
+
+test("only Free, the renamed Pro and Unlimited are offered even with a stale five-plan response",()=>{
+ const catalogue=resolveCommercialCatalogue({plans:[...FALLBACK_PLANS,{...FALLBACK_PLANS[1],plan_key:"starter",name:"Starter"},
+  {...FALLBACK_PLANS[1],plan_key:"pro",name:"Pro",monthly_price_pence:1999}],packs:[],billing_enabled:true});
+ assert.deepEqual(catalogue.plans.map(p=>[p.plan_key,p.name,p.monthly_price_pence]),[
+  ["free","Free",0],["studio","Pro",2999],["climoptix_unlimited","Climoptix Unlimited",0]]);
+ assert.equal(catalogue.availablePlanKeys.has("starter"),false);
+ assert.equal(catalogue.availablePlanKeys.has("pro"),false);
 });

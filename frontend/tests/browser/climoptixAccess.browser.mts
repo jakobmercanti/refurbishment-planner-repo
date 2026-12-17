@@ -185,7 +185,7 @@ test("plans page shows free unlimited PlannerBuild and a quote-only Unlimited ca
  const s=await harness.session();t.after(()=>s.close());
  await s.context.route(harness.origin+'/planner/plans/',route=>route.fulfill({body:plansPage(null),contentType:'text/html'}));
  await s.page.goto(harness.origin+'/planner/plans/');
- assert.equal(await s.page.locator('[data-plan]').count(),5);
+ assert.equal(await s.page.locator('[data-plan]').count(),3);
  const custom=s.page.locator('[data-plan="climoptix_unlimited"]');
  await custom.getByRole('link',{name:'Request a quote',exact:true}).waitFor();
  assert.equal(await custom.locator('form').count(),0);assert.match(await custom.innerText(),/Price on request/);

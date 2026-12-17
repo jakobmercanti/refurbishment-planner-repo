@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 
 import { AUTH_SESSION_CHANGED, AuthRequestError, acceptAuthRedirect, currentSession, resendVerificationEmail, sendPasswordReset, signIn, signOut, signUp, storedAccountId, updatePassword, type AuthSession, type BeforeLocalSignIn, type PendingAccountLink } from "@/lib/commercialAuth";
 import { PlansRedirect } from "@/components/PlansRedirect";
 import { UiTheme, type SoftwareUi } from "@/components/UiTheme";
-import type { PlanKey } from "@/lib/commercialCatalogue";
+import { PLAN_DISPLAY_NAMES, purchasablePlan, type PlanKey } from "@/lib/commercialCatalogue";
 
 type Mode = "signin" | "signup" | "reset";
 type AccountSection = "account" | "plans";
@@ -85,9 +85,7 @@ export function AccountExperience({ embedded = false, onClose, onSignedIn, embed
       if (!mounted) return;
       const requestedSection = embedded ? null : new URLSearchParams(window.location.search).get("tab");
       const requestedPlan = embedded ? null : new URLSearchParams(window.location.search).get("plan");
-      if (requestedPlan === "starter" || requestedPlan === "pro" || requestedPlan === "studio") {
-        setPendingPlanKey(requestedPlan);
-      }
+      setPendingPlanKey(purchasablePlan(requestedPlan));
       if (redirect && typeof redirect === "object") {
         setAccountLink(redirect); selectSection("account"); setReady(true); return;
       }
@@ -211,7 +209,7 @@ export function AccountExperience({ embedded = false, onClose, onSignedIn, embed
     <p className="commercial-lede">{recovery ? "Enter your new password twice. Use at least 10 characters. After saving, you will be signed out so you can sign in with your new password."
       : mode === "reset" ? "Enter your account email to request a reset link. Open that link to set a new password; you do not need to know your old password."
       : pendingPlanKey && !session
-      ? `Sign in to continue with ${pendingPlanKey.charAt(0).toUpperCase() + pendingPlanKey.slice(1)}. Your selection is kept; no payment has been taken.`
+      ? `Sign in to continue with ${PLAN_DISPLAY_NAMES[pendingPlanKey]}. Your selection is kept; no payment has been taken.`
       : "Floorplanning, unlimited PlannerBuild activities, Electrical Layout, Heating Layout and Energy & Insulation / EPC retrofit planning are free without an account. Climoptix requires a paid plan: 10 simulations per week, up to 1,000,000 cells each. Climoptix Unlimited is available with pricing on request. A verified account is needed for paid features and cloud backups. Energy tools are for preliminary planning, not an official EPC."}</p>
     {!ready ? <p role="status">Checking account…</p> : session && !recovery && mode !== "reset" ? (
       <div className="commercial-stack">

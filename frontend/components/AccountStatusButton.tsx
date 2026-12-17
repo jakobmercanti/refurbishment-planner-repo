@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { AUTH_SESSION_CHANGED, currentSession } from "@/lib/commercialAuth";
 import { commercialRequest } from "@/lib/commercialApi";
+import { PLAN_DISPLAY_NAMES, type PlanKey } from "@/lib/commercialCatalogue";
 
-const planNames: Record<string, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio", climoptix_unlimited: "Climoptix Unlimited" };
+const planNames = PLAN_DISPLAY_NAMES;
 
 export function AccountStatusButton({ onOpen }: { onOpen?: () => void } = {}) {
   const [label, setLabel] = useState("Sign in");
@@ -24,7 +25,7 @@ export function AccountStatusButton({ onOpen }: { onOpen?: () => void } = {}) {
         signedIn = true;
         update("Signed in · Checking plan…");
         const summary = await commercialRequest<{ plan?: string }>("/summary");
-        const name = Object.hasOwn(planNames, summary.plan ?? "") ? planNames[summary.plan!] : undefined;
+        const name = Object.hasOwn(planNames, summary.plan ?? "") ? planNames[summary.plan as PlanKey] : undefined;
         if (!name) throw new Error("Account service returned an unknown plan.");
         update(`Signed in · ${name}`); explain(`Your verified account plan is ${name}. Open account settings.`);
       } catch {

@@ -6,14 +6,14 @@ import { plansPage } from "../../deployment/plans-page.mjs";
 
 test("the deployed plans page uses native browser GET forms without client checkout handling", () => {
   const html = plansPage(null);
-  assert.equal((html.match(/<form action="\/planner\/checkout\/" method="get">/g) ?? []).length, 3);
-  for (const plan of ["starter", "pro", "studio"]) assert.ok(html.includes(`type="hidden" name="plan" value="${plan}"`));
+  assert.equal((html.match(/<form action="\/planner\/checkout\/" method="get">/g) ?? []).length, 1);
+  for (const plan of ["studio"]) assert.ok(html.includes(`type="hidden" name="plan" value="${plan}"`));
   assert.match(html, /<form action="\/planner\/" method="get">/);
 });
 
 test("only paid plans and HTTPS Stripe destinations are accepted", () => {
-  for (const plan of ["starter", "pro", "studio"]) assert.equal(paidPlan(plan), plan);
-  for (const plan of [null, "free", "evil", "https://example.com"]) assert.equal(paidPlan(plan), null);
+  for (const plan of ["pro", "studio"]) assert.equal(paidPlan(plan), "studio");
+  for (const plan of [null, "starter", "free", "climoptix_unlimited", "evil", "https://example.com"]) assert.equal(paidPlan(plan), null);
   assert.equal(stripeDestination("https://checkout.stripe.com/c/pay/test"), "https://checkout.stripe.com/c/pay/test");
   for (const url of [undefined, "http://checkout.stripe.com/", "https://checkout.stripe.com.evil.test/", "https://evil.test/", "https://user@checkout.stripe.com/"]) {
     assert.throws(() => stripeDestination(url));
@@ -36,24 +36,24 @@ test("dedicated checkout handles signed-out, each paid plan, existing subscripti
       if (path.endsWith("/summary")) return Response.json({ status });
       if (failure) return Response.json({ detail: "Stripe configuration needs attention" }, { status: 503 });
       if (path.endsWith("/billing/checkout")) {
-        assert.ok(["starter", "pro", "studio"].includes(JSON.parse(String(init?.body)).product_key));
+        assert.ok(["studio"].includes(JSON.parse(String(init?.body)).product_key));
         return Response.json({ url: "https://checkout.stripe.com/c/pay/test" });
       }
       assert.ok(path.endsWith("/billing/portal"));
       return Response.json({ url: "https://billing.stripe.com/p/session/test" });
     };
-    assert.equal(await prepareBillingNavigation("starter"), null);
+    assert.equal(await prepareBillingNavigation("studio"), null);
     assert.equal(requests.length, 0, "Guests cannot create checkout sessions");
-    await assert.rejects(prepareBillingNavigation("free"), /Choose Starter/);
+    await assert.rejects(prepareBillingNavigation("free"), /Choose Pro/);
     session = JSON.stringify({ access_token: "test-token", refresh_token: "test-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "test-user" } });
-    for (const plan of ["starter", "pro", "studio"]) assert.equal(await prepareBillingNavigation(plan), "https://checkout.stripe.com/c/pay/test");
+    for (const plan of ["pro", "studio"]) assert.equal(await prepareBillingNavigation(plan), "https://checkout.stripe.com/c/pay/test");
     status = "active";
     assert.equal(await prepareBillingNavigation("studio"), "https://billing.stripe.com/p/session/test");
     status = "trialing";
     assert.equal(await prepareBillingNavigation("pro"), "https://billing.stripe.com/p/session/test");
     status = "free";
     failure = true;
-    await assert.rejects(prepareBillingNavigation("starter"), /Stripe configuration needs attention/);
+    await assert.rejects(prepareBillingNavigation("studio"), /Stripe configuration needs attention/);
   } finally {
     for (const key of Object.keys(saved)) {
       const descriptor = saved[key];
@@ -74,11 +74,11 @@ test("blocked billing popups leave the planner untouched and do not create check
     globalThis.fetch = async (url, init) => {
       assert.ok(String(url).endsWith("/commercial/billing/checkout"));
       assert.equal(init?.method, "POST");
-      assert.equal(init?.body, JSON.stringify({ product_key: "starter" }));
+      assert.equal(init?.body, JSON.stringify({ product_key: "studio" }));
       requested = true;
       return Response.json({ url: "https://checkout.stripe.com/c/pay/test-session" });
     };
-    await assert.rejects(createCheckout("starter", true), /browser blocked the billing tab/);
+    await assert.rejects(createCheckout("studio", true), /browser blocked the billing tab/);
     assert.equal(requested, false);
     assert.equal(destination, "");
   } finally {
