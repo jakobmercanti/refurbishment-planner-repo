@@ -79,8 +79,8 @@ export interface CFDWorkerAdapter {
   clearResults?(projectId: string, studyIds: string[], signal: AbortSignal): Promise<void>;
 }
 
-export function simulationLimitReached(adapter: CFDWorkerAdapter | null): boolean {
-  return adapter?.capabilities.simulationQuota?.remaining === 0;
+export function simulationLimitReached(adapter: CFDWorkerAdapter | null, operation: CFDOperation = "run"): boolean {
+  return operation === "run" && adapter?.capabilities.simulationQuota?.remaining === 0;
 }
 
 export function workerConfigurationIssue(project: ProjectDocument, scenario: CFDScenario, adapter: CFDWorkerAdapter | null, operation: CFDOperation = "run") {

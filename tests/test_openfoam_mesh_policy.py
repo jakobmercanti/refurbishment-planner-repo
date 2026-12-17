@@ -108,3 +108,17 @@ def test_native_and_downloaded_refinement_settings_roundtrip_consistently(tmp_pa
     assert list(exported["geometry"]["refinement_001"]["min"]) == pytest.approx([.8, .3, .3])
     assert native["castellatedMeshControls"]["refinementRegions"]["refine_0"]["levels"][0][1] == 1
     assert exported["castellatedMeshControls"]["refinementRegions"]["refinement_001"]["levels"][0][1] == 1
+
+
+@pytest.mark.parametrize("cells,requested,accepted", [(1_000_000, 1_000_000, True),
+                                                     (1_000_001, 2_000_000, False),
+                                                     (500_001, 500_000, False)])
+def test_measured_cell_gate_checks_requested_and_service_limits(cells, requested, accepted):
+    scenario = SimpleNamespace(mesh=SimpleNamespace(maxCells=requested, maxNonOrthogonality=65,
+                               maxSkewness=4, maxAspectRatio=100, minVolumeM3=1e-15))
+    report = STRICT_REPORT.replace("15526", str(cells))
+    if accepted:
+        assert mesh_metrics(report, "p_1 {nFaces 16;}", {"p_1"}, scenario)["cells"] == cells
+    else:
+        with pytest.raises(ValueError, match="Cell count"):
+            mesh_metrics(report, "p_1 {nFaces 16;}", {"p_1"}, scenario)

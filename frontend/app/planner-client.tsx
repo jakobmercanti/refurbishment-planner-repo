@@ -43,7 +43,6 @@ import { formatLength, formatMeasurementText } from "@/lib/units";
 import type { FloorplanStyle } from "@/lib/floorplanStyles";
 import { DEFAULT_TOOLBAR_AVAILABILITY, DEFAULT_TOOLBAR_VISIBILITY, FLOORPLAN_TOOLBARS, VIEWER_TOOLBARS, type ToolbarId, type ToolbarVisibility } from "@/lib/toolbars";
 import { currentSession } from "@/lib/commercialAuth";
-import { type PlanKey } from "@/lib/commercialCatalogue";
 import { DEFAULT_ELECTRICAL_LAYOUT, electricalObstacleIds, normalizeElectricalLayout } from "@/lib/electricalLayout";
 import type { ElectricalLayoutImportPlan } from "@/lib/electricalLayoutPackage";
 import { ServiceViewProvider, ServiceWindowTarget } from "@/components/ServiceViewContext";
@@ -140,7 +139,6 @@ export default function Home() {
   const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [catalogueManagerOpen, setCatalogueManagerOpen] = useState(false);
   const [catalogueManagerOpener, setCatalogueManagerOpener] = useState<HTMLElement | null>(null);
-  const [tierPreview, setTierPreview] = useState<PlanKey | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [climoptixAccountPrompt, setClimoptixAccountPrompt] = useState(false);
@@ -753,7 +751,7 @@ export default function Home() {
       {accountOpen && <AccountDialog onClose={closeAccountDialog} onSignedIn={() => { setAccountOpen(false); setClimoptixAccountPrompt(false); }} initialSection={accountInitialSection} beforeSignIn={local.carryGuestDraft}
         notice={climoptixAccountPrompt ? "Climoptix requires a paid plan: 10 completed simulations per week, up to 1,000,000 cells each. Climoptix Unlimited offers unlimited simulations with pricing on request. Sign in with a verified account to use your plan." : undefined} />}
       <CatalogueBrowser apiUrl={API_URL} open={catalogueOpen} displayUnits={preferences.units} onClose={() => setCatalogueOpen(false)} onInsert={insertCatalogueItem} />
-      {CATALOGUE_MANAGER_AVAILABLE && <CatalogueManager apiUrl={API_URL} open={catalogueManagerOpen} opener={catalogueManagerOpener} layoutAnalysisToolbarVisible={toolbarAvailability["viewer-layout-analysis"]} onLayoutAnalysisToolbarVisibleChange={setLayoutAnalysisToolbarVisible} humanMockupToolbarVisible={toolbarAvailability["viewer-person"]} onHumanMockupToolbarVisibleChange={setHumanMockupToolbarVisible} uiSettings={uiSettings} onUiSettingsChange={setUiSettings} tierPreview={tierPreview} onTierPreviewChange={setTierPreview} onClose={() => setCatalogueManagerOpen(false)} />}
+      {CATALOGUE_MANAGER_AVAILABLE && <CatalogueManager apiUrl={API_URL} open={catalogueManagerOpen} opener={catalogueManagerOpener} layoutAnalysisToolbarVisible={toolbarAvailability["viewer-layout-analysis"]} onLayoutAnalysisToolbarVisibleChange={setLayoutAnalysisToolbarVisible} humanMockupToolbarVisible={toolbarAvailability["viewer-person"]} onHumanMockupToolbarVisibleChange={setHumanMockupToolbarVisible} uiSettings={uiSettings} onUiSettingsChange={setUiSettings} onClose={() => setCatalogueManagerOpen(false)} />}
       <SettingsDialog open={settingsOpen} preferences={appPreferences} onChange={handlePreferencesChange} onClose={() => setSettingsOpen(false)} />
     </main></HeatingLayoutProvider></EnergyLayoutProvider></ServiceViewProvider></HvacProvider>
   );

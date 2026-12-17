@@ -1,6 +1,7 @@
 "use client";
 
 import { z } from "zod";
+import { CLIMOPTIX_MAX_CELLS, CLIMOPTIX_WEEKLY_SIMULATIONS } from "./climoptixPolicy";
 import { readBoundedResponse } from "./boundedResponse";
 import { MAX_SAMPLING_PLANES, type CFDScenario } from "./climoptixDocument";
 import type { CFDReport } from "./climoptixReport";
@@ -15,10 +16,10 @@ import { checkedWorkerJob, workerJobSchema, type CFDOperation, type CFDSubmissio
 export const workerCapabilitiesSchema = z.object({
   connected: z.boolean(), mesh: z.boolean(), run: z.boolean(), reason: z.string().max(2000), namespace: z.uuid(), planAccess: z.boolean().default(false),
   limits: z.object({cpu: z.number().int().positive().max(2), memoryGb: z.number().positive().max(4), wallTimeMinutes: z.number().positive().max(15),
-    storageGb: z.number().positive(), retentionDays: z.number().positive(), maxCells: z.number().int().positive().max(1000000), concurrentJobs: z.literal(1)}),
-  simulationQuota: z.object({tier:z.enum(["free","paid","unlimited"]),period:z.literal("week"),limit:z.number().int().min(0).max(10).nullable(),
-    completed:z.number().int().nonnegative(),remaining:z.number().int().min(0).max(10).nullable(),resetsAt:z.iso.datetime({offset:true})})
-    .refine(q=>q.tier==="unlimited" ? q.limit===null && q.remaining===null : q.limit===(q.tier==="paid"?10:0) && q.remaining===Math.max(0,q.limit-q.completed),"Inconsistent simulation quota").optional(),
+    storageGb: z.number().positive(), retentionDays: z.number().positive(), maxCells: z.number().int().positive().max(CLIMOPTIX_MAX_CELLS), concurrentJobs: z.literal(1)}),
+  simulationQuota: z.object({tier:z.enum(["free","paid","unlimited"]),period:z.literal("week"),limit:z.number().int().min(0).max(CLIMOPTIX_WEEKLY_SIMULATIONS).nullable(),
+    completed:z.number().int().nonnegative(),remaining:z.number().int().min(0).max(CLIMOPTIX_WEEKLY_SIMULATIONS).nullable(),resetsAt:z.iso.datetime({offset:true})})
+    .refine(q=>q.tier==="unlimited" ? q.limit===null && q.remaining===null : q.limit===(q.tier==="paid"?CLIMOPTIX_WEEKLY_SIMULATIONS:0) && q.remaining===Math.max(0,q.limit-q.completed),"Inconsistent simulation quota").optional(),
   clearResults: z.boolean().optional(),
   rotatedGrid: z.boolean().optional(),
 });
@@ -37,7 +38,7 @@ const resultSchema = z.object({jobId: z.uuid(), studyId: z.string(), clientRevis
   turbulence:z.enum(["laminar","kEpsilon","kOmegaSST"]).optional(),
   mesh:z.object({cells:z.number().int().positive(),maxNonOrthogonality:z.number().finite().optional(),
     maxSkewness:z.number().finite().optional(),maxAspectRatio:z.number().finite().optional(),minVolumeM3:z.number().finite().optional(),
-    concaveCells:z.int().min(0).max(500000).optional(), finiteVolumeQualityPassed:z.literal(true).optional(),
+    concaveCells:z.int().min(0).max(CLIMOPTIX_MAX_CELLS).optional(), finiteVolumeQualityPassed:z.literal(true).optional(),
     extendedCheck:z.enum(["passed","concavityWarning"]).optional(), warnings:z.array(z.string().max(500)).max(8).optional()}).optional(),
   convergence:z.object({converged:z.boolean(),target:z.number().finite().positive().optional(),
     finalIteration:z.number().finite().nonnegative().nullable().optional(), maxIterations:z.int().positive().optional(),

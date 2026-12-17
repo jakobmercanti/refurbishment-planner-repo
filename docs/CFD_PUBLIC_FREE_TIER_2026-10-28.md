@@ -2,6 +2,8 @@
 
 # Climoptix public free tier — 28 October 2026
 
+**Historical record — superseded on 16 December 2026 by the paid weekly policy in [OPENFOAM_WORKER.md](OPENFOAM_WORKER.md#paid-weekly-allowance--16-december-2026). The free allowance described below is no longer offered.**
+
 Requested release: make Climoptix public, with five completed simulations per
 user, 500,000 cells, two processors and 4 GB RAM maximum; publish accumulated
 workbench updates and push master. The allowance is lifetime, not monthly.

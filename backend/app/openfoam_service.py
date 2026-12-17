@@ -23,7 +23,11 @@ from starlette.requests import Request
 
 from backend.app.cfd_mesh_inspection import MeshSectionRequest, inspection, inspection_response
 from backend.app.cfd_slice_service import SliceRequest, inventory, remove_result_files, slice_data
-from backend.app.commercial_entitlements import can_use_climoptix, climoptix_weekly_limit
+from backend.app.commercial_entitlements import (
+    CLIMOPTIX_WEEKLY_SIMULATIONS,
+    can_use_climoptix,
+    climoptix_weekly_limit,
+)
 from backend.app.openfoam_case import LIMITS, Submission, validate_submission
 from backend.app.openfoam_runtime import JobCancelled, execute, runtime_available
 from backend.app.openfoam_telemetry import telemetry
@@ -126,11 +130,12 @@ class Store:
                 "remaining": None if weekly_limit is None else max(0, weekly_limit - completed),
                 "resetsAt": end.isoformat()}
 
-    def quota(self, owner: str, weekly_limit: int | None = 10) -> dict:
+    def quota(self, owner: str, weekly_limit: int | None = CLIMOPTIX_WEEKLY_SIMULATIONS) -> dict:
         with self.connect() as db:
             return self.weekly_quota(db, owner, weekly_limit)
 
-    def submit(self, owner: str, request: Submission, *, max_cpu: int | None = None, weekly_limit: int | None = 10):
+    def submit(self, owner: str, request: Submission, *, max_cpu: int | None = None,
+               weekly_limit: int | None = CLIMOPTIX_WEEKLY_SIMULATIONS):
         payload = request.model_dump_json()
         digest = hashlib.sha256(
             json.dumps(json.loads(payload), sort_keys=True, separators=(",", ":")).encode()
@@ -149,7 +154,7 @@ class Store:
             quota = self.weekly_quota(db, owner, weekly_limit)
             if weekly_limit == 0:
                 raise HTTPException(403, "Climoptix requires an active paid plan. Choose a plan to run simulations.")
-            if quota["remaining"] == 0:
+            if request.operation == "run" and quota["remaining"] == 0:
                 raise HTTPException(429, "Weekly allowance used: 10 completed simulations. Resets Monday 00:00 UTC. "
                                     "Choose Climoptix Unlimited for unlimited simulations; price on request.")
             if db.execute(f"SELECT count(*) FROM jobs WHERE owner=? AND phase IN {ACTIVE_SQL}", (owner,)).fetchone()[0]:
@@ -184,9 +189,12 @@ class Store:
     def update(self, job_id: str, phase: str, message: str):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT owner, payload, expires FROM jobs WHERE id=?", (job_id,)).fetchone()
-            if not row or not row["payload"] or row["expires"] == 0:
+            row = db.execute("SELECT owner, payload, expires, cancelled, phase FROM jobs WHERE id=?",
+                             (job_id,)).fetchone()
+            if not row or not row["payload"] or row["expires"] == 0 or row["phase"] in TERMINAL:
                 return
+            if row["cancelled"]:
+                phase, message = "Cancelled", "Cancelled before final acceptance."
             if phase == "Completed" and json.loads(row["payload"])["operation"] == "run":
                 # Durable and exactly once, even after cleanup, retries or restart.
                 db.execute("INSERT OR IGNORE INTO simulation_completions VALUES (?,?,?)",
@@ -194,6 +202,21 @@ class Store:
             db.execute(
                 "UPDATE jobs SET phase=?, message=?, updated=? WHERE id=?", (phase, message[:2000], time.time(), job_id)
             )
+
+    def cancel(self, owner: str, job_id: str):
+        # Cancellation and completion share the ledger transaction: whichever
+        # wins is final, so an acknowledged cancellation can never be charged.
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT phase FROM jobs WHERE owner=? AND id=?", (owner, job_id)).fetchone()
+            if row is None:
+                raise HTTPException(404, "Job not found or expired.")
+            if row["phase"] not in TERMINAL:
+                db.execute("UPDATE jobs SET cancelled=1 WHERE id=? AND owner=?", (job_id, owner))
+                if row["phase"] == "Queued":
+                    db.execute("UPDATE jobs SET phase='Cancelled', message='Cancelled before execution.', updated=? "
+                               "WHERE id=? AND owner=?", (time.time(), job_id, owner))
+        return self.get(owner, job_id)
 
     def cancelled(self, job_id: str) -> bool:
         with self.connect() as db:
@@ -435,7 +458,7 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
             "executionReady": state["ready"], "access": "paid-accounts",
             "validatedProcessors": state["processors"] if state["ready"] else 0,
             "paidTier": {
-                "period": "week", "completedSimulationLimit": 10,
+                "period": "week", "completedSimulationLimit": CLIMOPTIX_WEEKLY_SIMULATIONS,
                 "maxCells": LIMITS["maxCells"], "maxProcessors": LIMITS["cpu"], "maxMemoryGb": LIMITS["memoryGb"],
             },
         }, status_code=200 if state["ready"] else 503)
@@ -457,7 +480,7 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
         return {
             "connected": True,
             "planAccess": allowed,
-            "mesh": state["ready"] and can_submit,
+            "mesh": state["ready"] and allowed,
             "run": state["ready"] and can_submit,
             "reason": reason,
             "namespace": str(user.id),
@@ -499,13 +522,7 @@ def create_app(root: Path | None = None, *, start_runner: bool = True) -> FastAP
 
     @app.post(prefix + "/jobs/{job_id}/cancel")
     def cancel(job_id: UUID, user: WorkerUser):
-        row = store.get(str(user.id), str(job_id))
-        if row["phase"] not in TERMINAL:
-            with store.connect() as db:
-                db.execute("UPDATE jobs SET cancelled=1 WHERE id=? AND owner=?", (str(job_id), str(user.id)))
-            if row["phase"] == "Queued":
-                store.update(str(job_id), "Cancelled", "Cancelled before execution.")
-        return public_job(store.get(str(user.id), str(job_id)), store.path(str(job_id)))
+        return public_job(store.cancel(str(user.id), str(job_id)), store.path(str(job_id)))
 
     @app.get(prefix + "/jobs/{job_id}/logs")
     def logs(job_id: UUID, user: WorkerUser, cursor: int = Query(default=0, ge=0, le=8 * 1024**2),

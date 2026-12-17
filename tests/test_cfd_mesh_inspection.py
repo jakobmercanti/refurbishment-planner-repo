@@ -267,3 +267,13 @@ def test_missing_expired_binary_and_damaged_sources_fail_closed(tmp_path):
     with pytest.raises(HTTPException) as failure:
         inspection(MissingStore(), 'owner', 'job', 'project', metadata_only=True)
     assert failure.value.status_code == 410
+
+
+def test_inspection_addressing_supports_million_cell_policy_and_rejects_excess(tmp_path):
+    # Exercise the native reader at the upper cell ID without fabricating a huge grid.
+    owner = tmp_path / "owner"
+    owner.write_text("FoamFile { format ascii; object owner; }\n1\n(\n999999\n)\n")
+    assert VolumeMesh.addressing(owner, 1).tolist() == [999999]
+    owner.write_text("FoamFile { format ascii; object owner; }\n1\n(\n1000000\n)\n")
+    with pytest.raises(ValueError, match="face-to-cell"):
+        VolumeMesh.addressing(owner, 1)

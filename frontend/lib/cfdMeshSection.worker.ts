@@ -1,10 +1,11 @@
 import { ShapeUtils, Vector2 } from "three";
 import { z } from "zod";
+import { CLIMOPTIX_MAX_CELLS } from "./climoptixPolicy";
 import type { MeshGeometry, MeshSection } from "./cfdMeshInspection";
 
 const schema = z.object({schemaVersion: z.literal(1), units: z.literal("mm"), meshId: z.string(),
   points: z.int().min(4).max(2_000_000), faces: z.int().min(4).max(4_000_000),
-  triangles: z.int().min(4).max(3_000_000), cells: z.int().min(1).max(500_000)});
+  triangles: z.int().min(4).max(3_000_000), cells: z.int().min(1).max(CLIMOPTIX_MAX_CELLS)});
 type Source = ReturnType<typeof readSource>;
 const BINS = 64;
 

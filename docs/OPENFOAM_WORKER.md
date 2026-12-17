@@ -111,6 +111,33 @@ assign it from the browser or a contact request. Fixed-price checkout continues
 to support Starter/Pro/Studio only. Existing prices and cloud allowances stay.
 
 
+### Paid-plan audit — 17 December 2026
+
+The admission, completion ledger, catalogue/checkout, workspace access and
+mesh-inspection paths were reviewed together. The audit fixes ensure that:
+
+- Exhausting the ten-run allowance blocks compute only. Verified paid accounts
+  may still submit mesh-only jobs; free accounts cannot submit either operation.
+- The native mesh reader, browser metadata/section readers and local section
+  worker all accept the one-million-cell plan bound. Existing byte, face, point
+  and rendering-buffer safeguards remain independent resource limits.
+- Final measured meshes satisfy both the requested cell budget and the service
+  cap, including the quoted Unlimited plan.
+- Cancellation and final completion share a write transaction. A cancellation
+  that wins the race cannot subsequently enter the completion ledger, while a
+  completed run remains final and charged exactly once.
+- Current messages and the PlannerBuild landing page reflect the paid weekly
+  policy and free unlimited local PlannerBuild. The obsolete tier-preview
+  control was removed; it never changed server entitlements.
+
+Verification: 189 focused backend tests, all 771 frontend unit tests, 25 edge
+proxy tests and 11 browser scenarios passed. Type checking, lint/source-usage
+checks, the production static export and touched Python lint checks also passed.
+The browser scenarios use disposable identities and mocked account/worker
+responses. No customer subscription, payment or production usage was changed;
+these checks do not claim a live paid checkout or a million-cell numerical run.
+No additional database migration is required for these audit fixes.
+
 ## Runtime acceptance and validation
 
 Every service startup runs a trusted measured-room/device fixture through the

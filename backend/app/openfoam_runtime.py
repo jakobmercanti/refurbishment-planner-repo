@@ -17,6 +17,7 @@ from typing import Any
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from backend.app.cfd_mesh_inspection import retain_mesh
+from backend.app.commercial_entitlements import CLIMOPTIX_MAX_CELLS
 from backend.app.openfoam_case import Submission, compile_case
 from backend.app.openfoam_telemetry import latest_time_file, read_complete_lines
 
@@ -105,7 +106,7 @@ def mesh_metrics(text: str, boundary: str, expected: set[str], scenario: Any) ->
         "minVolumeM3": measured(r"Min volume\s*=\s*([\deE+.-]+)", "minimum volume"),
     }
     exceeded = [f"{label} {metrics[key]:.6g} exceeds {limit:.6g}" for key, label, limit in (
-        ("cells", "Cell count", m.maxCells),
+        ("cells", "Cell count", min(m.maxCells, CLIMOPTIX_MAX_CELLS)),
         ("maxNonOrthogonality", "Non-orthogonality (deg)", m.maxNonOrthogonality),
         ("maxSkewness", "Skewness", m.maxSkewness),
         ("maxAspectRatio", "Aspect ratio", m.maxAspectRatio),

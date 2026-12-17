@@ -160,7 +160,7 @@ export function ClimoptixStudies({ project, scenarios, scenario, showArchived, o
                 const reason = (operation: CFDOperation) => resetting ? "Wait for default setup to finish" : s.archived ? "Unarchive this simulation before submitting" : busy(s) ? "Wait for this job to finish" :
                   entry?.dispatched && entry.operation !== operation ? `Recover the previous ${entry.operation} submission first` :
                   !worker?.capabilities.connected ? worker?.capabilities.reason || "Connect an OpenFOAM worker to submit this simulation" :
-                  entry?.dispatched || limitReached ? undefined :
+                  entry?.dispatched || limitReached && operation === "run" ? undefined :
                   !worker.capabilities[operation] ? worker.capabilities.reason || `This worker does not support ${operation}` : operation === "run" ? configurationIssue : checkConfiguration(operation);
                 const blocked = nextOperation ? reason(nextOperation) : undefined;
                 const cancellable = !!job && !terminalJob(job);

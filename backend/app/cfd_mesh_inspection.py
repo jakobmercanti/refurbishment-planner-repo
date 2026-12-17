@@ -31,10 +31,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from shapely import LineString, Polygon
 from starlette.requests import Request
 
+from backend.app.commercial_entitlements import CLIMOPTIX_MAX_CELLS
+
 FILES = ("points", "faces", "owner", "neighbour", "boundary")
 MAX_SOURCE = 192 * 1024**2
 MAX_BUFFER = 48 * 1024**2
-MAX_CELLS = 500_000
+MAX_CELLS = CLIMOPTIX_MAX_CELLS
 _slots = threading.BoundedSemaphore(2)
 _load_lock = threading.Lock()
 _buffer_lock = threading.Lock()
@@ -556,9 +558,11 @@ def geometry_bytes(mesh_id: str, geometry: tuple, *, axis: str | None = None, co
     header = json.dumps({"schemaVersion": 1, "meshId": mesh_id, "units": "mm", "points": len(points),
                          "triangles": len(triangles), "edges": len(edges), "sectionCells": cells,
                          "axis": axis, "coordinateMm": coordinate,
-                         **({"motionBoundsMm": list(motion[:2])} if motion is not None else {})}, separators=(",", ":")).encode()
+                         **({"motionBoundsMm": list(motion[:2])} if motion is not None else {})},
+                        separators=(",", ":")).encode()
     header += b" " * (-len(header) % 8)
-    expected = 8 + len(header) + points.size * 8 + (triangles.size + edges.size) * 4 + (points.size * 8 if motion is not None else 0)
+    expected = (8 + len(header) + points.size * 8 + (triangles.size + edges.size) * 4
+                + (points.size * 8 if motion is not None else 0))
     if expected > MAX_BUFFER:
         if motion is not None:
             return geometry_bytes(mesh_id, geometry, axis=axis, coordinate=coordinate)
@@ -640,7 +644,8 @@ def inspection(store: Any, owner: str, job_id: str, project_id: str, *, mesh_id:
         geometry = (mesh.surface(cancelled) if axis is None
                     else mesh.section("XYZ".index(axis), float(coordinate), cancelled))
         check_cancelled(cancelled)
-        motion = mesh.section_motion(geometry, "XYZ".index(axis), float(coordinate), cancelled) if axis and with_motion else None
+        motion = (mesh.section_motion(geometry, "XYZ".index(axis), float(coordinate), cancelled)
+                  if axis and with_motion else None)
         data = geometry_bytes(metadata["meshId"], geometry, axis=axis, coordinate=coordinate, motion=motion)
         with _buffer_lock:
             _buffers[key] = data

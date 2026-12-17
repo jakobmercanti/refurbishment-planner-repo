@@ -109,19 +109,29 @@ test("a delayed allow response cannot restore access after logout", async t => {
   assert.equal(await workspace(s.page).inputValue(), "FLOORPLAN");
 });
 
-test("exhausted paid allowance explains reset and the unlimited plan without submitting",async t=>{
- const s=await harness.session(cfdProject());t.after(()=>s.close());let submissions=0;
- await s.context.route("**/climoptix/worker/capabilities",route=>route.fulfill({json:{...capabilities,
+test("exhausted paid allowance keeps mesh-only jobs available and explains blocked compute",async t=>{
+ const s=await harness.session(cfdProject());t.after(()=>s.close());let submissions=0,job,request;
+ await s.context.route("**/climoptix/worker/capabilities",route=>route.fulfill({json:{...capabilities,mesh:true,run:false,
+  reason:"Weekly allowance used: 10 completed simulations. Resets Monday at 00:00 UTC.",
   simulationQuota:{tier:"paid",period:"week",limit:10,completed:10,remaining:0,resetsAt:"2026-12-21T00:00:00Z"}}}));
- await s.context.route("**/climoptix/worker/jobs?*",route=>route.fulfill({json:[]}));
- await s.context.route("**/climoptix/worker/jobs",route=>{submissions++;return route.fulfill({status:500,json:{detail:"Must not submit"}});});
+ await s.context.route("**/climoptix/worker/jobs?*",route=>route.fulfill({json:job?[job]:[]}));
+ await s.context.route("**/climoptix/worker/jobs",route=>{
+  submissions++;request=route.request().postDataJSON();assert.equal(request.operation,"mesh");
+  job={id:request.submissionId,studyId:request.studyId,clientRevision:request.clientRevision,phase:"Completed",
+   operation:"mesh",progress:100,message:"Checked mesh completed."};return route.fulfill({json:job});
+ });
+ await s.context.route("**/climoptix/worker/jobs/*/result",route=>route.fulfill({json:{jobId:job.id,studyId:job.studyId,
+  clientRevision:job.clientRevision,sourceHash:request.sourceHash,configurationHash:request.configurationHash,
+  accepted:true,operation:"mesh",pressureUnit:"m2/s2",artifacts:[]}}));
  await account(s.page,"exhausted-paid");await eventually(()=>privateOption(s.page).textContent(),text=>text==="Climoptix CFD");
  await workspace(s.page).selectOption("CLIMOPTIX");const ui=s.page.locator(".cfx-workspace");await cfdWindow(ui,"Simulations");
- await ui.getByRole("button",{name:"Mesh Office airflow",exact:true}).click();
+ await ui.getByRole("button",{name:"Mesh Office airflow",exact:true}).click();await eventually(()=>submissions,count=>count===1);
+ await ui.getByRole("button",{name:"Run Office airflow",exact:true}).click();
  const popup=s.page.getByRole("dialog",{name:"Simulation limit reached",exact:true});
  await popup.getByText(/10 completed simulations per week/).waitFor();
  assert.match(await popup.innerText(),/Monday at 00:00 UTC/);assert.match(await popup.innerText(),/Climoptix Unlimited/);
- await popup.getByRole("button",{name:"Close",exact:true}).click();assert.equal(submissions,0);
+ assert.doesNotMatch(await ui.innerText(),/all five simulations/);
+ await popup.getByRole("button",{name:"Close",exact:true}).click();assert.equal(submissions,1);
 });
 
 test("a quota race is a known refusal rather than an ambiguous dispatched job",async t=>{

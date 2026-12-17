@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { readMeshGeometry } from "../lib/cfdMeshInspection";
+import { meshMetadataSchema, readMeshGeometry } from "../lib/cfdMeshInspection";
 import { ClimoptixStudies } from "../components/ClimoptixStudies";
 import { workerInput } from "../lib/climoptixJobs";
 import { cfdProject } from "./climoptixFixtures";
@@ -69,4 +69,15 @@ test("Mesh status is an independent accessible link only when checked, including
   assert.doesNotMatch(ready, /<button[^>]*class="cfx-study-name"/); // no nested interactive controls
   props.entries[scenario.id].meshChecked = false;
   assert.match(html(), /aria-label="Mesh: running[^>]*disabled=""/);
+});
+
+
+test("mesh metadata and section buffers accept the million-cell plan bound and reject excess", () => {
+  const metadata = {schemaVersion:1,meshId,jobId:crypto.randomUUID(),projectId:crypto.randomUUID(),studyId:"study",
+    clientRevision:meshId,units:"mm",cells:1_000_000,faces:3_030_000,points:1_030_301,
+    boundsMm:[[0,0,0],[10000,10000,10000]],patches:[],regions:["defaultRegion"],expiresAt:1,representation:"Final checked polyMesh"};
+  assert.equal(meshMetadataSchema.parse(metadata).cells,1_000_000);
+  assert.equal(meshMetadataSchema.safeParse({...metadata,cells:1_000_001}).success,false);
+  assert.equal(readMeshGeometry(packet({sectionCells:1_000_000}),meshId,{axis:"Z",coordinateMm:3000}).sectionCells,1_000_000);
+  assert.throws(()=>readMeshGeometry(packet({sectionCells:1_000_001}),meshId,{axis:"Z",coordinateMm:3000}));
 });

@@ -212,3 +212,107 @@ def test_serial_acceptance_failure_never_enables_execution(tmp_path, monkeypatch
     with pytest.raises(RuntimeError, match="Serial runtime failed"):
         openfoam_smoke.acceptance(tmp_path / "fresh-acceptance")
     assert not (tmp_path / "fresh-acceptance/runtime-profile.json").exists()
+
+
+@pytest.mark.parametrize("plan", ["starter", "pro", "studio"])
+def test_each_standard_paid_plan_rejects_eleventh_run_but_still_allows_mesh(tmp_path, plan):
+    app, user = paid_app(tmp_path, plan)
+    store, owner = app.state.store, str(user.id)
+    for _ in range(10):
+        complete(store, owner)
+    with TestClient(app) as client:
+        caps = client.get("/climoptix/worker/capabilities").json()
+        assert caps["mesh"] and not caps["run"] and caps["planAccess"]
+        assert client.post("/climoptix/worker/jobs", json=fixture().model_dump(mode="json")).status_code == 429
+        mesh = fixture()
+        mesh.operation = "mesh"
+        response = client.post("/climoptix/worker/jobs", json=mesh.model_dump(mode="json"))
+        assert response.status_code == 200
+        store.update(response.json()["id"], "Completed", "Checked mesh completed")
+        assert store.quota(owner)["completed"] == 10
+
+
+def test_plan_revoked_after_capabilities_is_rechecked_at_admission(tmp_path):
+    app, _ = paid_app(tmp_path)
+    plan = {"plan": "pro", "status": "active"}
+    app.dependency_overrides[account_plan] = lambda: plan
+    with TestClient(app) as client:
+        assert client.get("/climoptix/worker/capabilities").json()["run"]
+        plan["status"] = "canceled"
+        for operation in ("mesh", "run"):
+            body = fixture().model_dump(mode="json")
+            body["operation"] = operation
+            assert client.post("/climoptix/worker/jobs", json=body).status_code == 403
+    with app.state.store.connect() as db:
+        assert db.execute("SELECT count(*) FROM jobs").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("plan", ["starter", "pro", "studio", "climoptix_unlimited"])
+def test_no_paid_plan_can_submit_above_one_million_cells(tmp_path, plan):
+    app, _ = paid_app(tmp_path, plan)
+    body = fixture().model_dump(mode="json")
+    body["scenario"]["mesh"]["maxCells"] = 1_000_001
+    with TestClient(app) as client:
+        response = client.post("/climoptix/worker/jobs", json=body)
+        assert response.status_code == 422 and "1000000" in response.text
+    with app.state.store.connect() as db:
+        assert db.execute("SELECT count(*) FROM jobs").fetchone()[0] == 0
+
+
+def test_cancel_winning_completion_race_never_consumes_allowance(tmp_path):
+    store, owner = Store(tmp_path), str(uuid4())
+    row = store.submit(owner, fixture())
+    store.update(row["id"], "Running", "Solving")
+    assert store.cancel(owner, row["id"])["cancelled"]
+    # The numerical solve may finish between the runner's last check and update.
+    store.update(row["id"], "Completed", "Accepted")
+    assert store.get(owner, row["id"])["phase"] == "Cancelled"
+    assert store.quota(owner)["completed"] == 0
+    store.update(row["id"], "Completed", "Late duplicate")
+    assert Store(tmp_path).quota(owner)["completed"] == 0
+
+
+def test_completion_winning_cancel_race_remains_exactly_once_and_final(tmp_path):
+    store, owner = Store(tmp_path), str(uuid4())
+    _, row = complete(store, owner)
+    assert store.cancel(owner, row["id"])["phase"] == "Completed"
+    store.update(row["id"], "Failed", "Late runner error")
+    assert store.get(owner, row["id"])["phase"] == "Completed"
+    assert Store(tmp_path).quota(owner)["completed"] == 1
+
+
+def test_concurrent_cancel_and_completion_agree_with_durable_ledger(tmp_path):
+    store, owner = Store(tmp_path), str(uuid4())
+    for _ in range(8):
+        row = store.submit(owner, fixture())
+        store.update(row["id"], "Running", "Solving")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = [pool.submit(store.cancel, owner, row["id"]),
+                       pool.submit(store.update, row["id"], "Completed", "Accepted")]
+            for result in results:
+                result.result()
+        final = store.get(owner, row["id"])
+        if final["cancelled"]:
+            store.update(row["id"], "Completed", "Runner finishing")
+        final = store.get(owner, row["id"])
+        with store.connect() as db:
+            charged = db.execute("SELECT count(*) FROM simulation_completions WHERE job=?", (row["id"],)).fetchone()[0]
+        assert charged == (final["phase"] == "Completed")
+
+
+def test_cancel_does_not_touch_another_accounts_job(tmp_path):
+    store, owner = Store(tmp_path), str(uuid4())
+    row = store.submit(owner, fixture())
+    with pytest.raises(HTTPException) as error:
+        store.cancel(str(uuid4()), row["id"])
+    assert error.value.status_code == 404
+    assert not store.cancelled(row["id"])
+
+
+def test_email_verification_cannot_be_disabled_for_cfd(monkeypatch):
+    monkeypatch.setenv("REQUIRE_VERIFIED_EMAIL", "false")
+    user = VerifiedUser(uuid4(), "unverified@example.test", False)
+    monkeypatch.setattr("backend.app.openfoam_service.SupabaseREST.verify_user", lambda *a, **k: user)
+    with pytest.raises(HTTPException) as error:
+        authenticate("Bearer unverified")
+    assert error.value.status_code == 403

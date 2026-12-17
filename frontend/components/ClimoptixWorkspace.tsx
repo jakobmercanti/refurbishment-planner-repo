@@ -25,6 +25,7 @@ import { SharedHvacCFD } from "./SharedHvacCFD";
 import { SharedBoundaryCapture } from "./SharedBoundaryCapture";
 import { useHvac } from "./HvacContext";
 import { CFDPointProbeControls, useCFDPointProbe } from "./CFDPointProbeControls";
+import { CLIMOPTIX_WEEKLY_LIMIT_MESSAGE } from "@/lib/climoptixPolicy";
 import { completedRunReference, prepareWorkerSubmission, simulationLimitReached, terminalJob, workerConfigurationIssue, workerInput, type CFDOperation } from "@/lib/climoptixJobs";
 import type { CFDWorkerAdapter } from "@/lib/climoptixJobs";
 import { CFD_PHASE_HELP, CFD_REFINEMENT_HELP, CFD_SETUP_HELP } from "@/lib/climoptixHelp";
@@ -258,7 +259,7 @@ export function ClimoptixWorkspace({
   const runShowsLimit = !currentJob?.dispatched && simulationLimitReached(workerAdapter);
   const runConfigurationIssue = scenario && !currentJob?.dispatched ? workerConfigurationIssue(project, scenario, workerAdapter) : undefined;
   const runWorkerIssue = !recoveringRun && workerAdapter?.capabilities.connected && !workerAdapter.capabilities.run
-    ? runShowsLimit ? "You’ve used all five simulations. Select Mesh or Run for details." : workerAdapter.capabilities.reason : undefined;
+    ? runShowsLimit ? CLIMOPTIX_WEEKLY_LIMIT_MESSAGE : workerAdapter.capabilities.reason : undefined;
   const currentVTKFile=vtkFile&&scenario&&vtkFile.studyId===scenario.id&&vtkFile.jobId===jobs[scenario.id]?.job?.id?vtkFile:null;
   const currentSceneLayers = mainResultLayers.filter(item => item.studyId === scenario?.id
     && item.jobId === currentJob?.job?.id && item.input === currentWorkerInput && !!item.historical === !!mainResult?.historical);
@@ -381,7 +382,7 @@ export function ClimoptixWorkspace({
   const submitFromWorkspace = async (operation: CFDOperation, studies: CFDScenario[], opener: HTMLButtonElement) => {
     if (defaultAbort.current) return;
     const recovery = studies.some(study => jobs[study.id]?.dispatched && jobs[study.id]?.operation === operation);
-    if (!recovery && simulationLimitReached(workerAdapter)) {
+    if (!recovery && simulationLimitReached(workerAdapter, operation)) {
       setLimitDialog(opener);
       return;
     }

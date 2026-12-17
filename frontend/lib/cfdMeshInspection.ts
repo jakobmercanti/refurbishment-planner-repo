@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { CLIMOPTIX_MAX_CELLS } from "./climoptixPolicy";
 
 const coordinate = z.number().finite().min(-1e9).max(1e9);
 const vector = z.tuple([coordinate, coordinate, coordinate]);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 export const meshMetadataSchema = z.object({
   schemaVersion: z.literal(1), meshId: hash, jobId: z.uuid(), projectId: z.uuid(), studyId: z.string(),
-  clientRevision: hash, units: z.literal("mm"), cells: z.int().min(1).max(500000),
+  clientRevision: hash, units: z.literal("mm"), cells: z.int().min(1).max(CLIMOPTIX_MAX_CELLS),
   faces: z.int().min(4).max(4000000), points: z.int().min(4).max(2000000),
   boundsMm: z.tuple([vector, vector]).refine(([min, max]) => min.every((value, index) => value < max[index]), "Invalid mesh bounds."),
   patches: z.array(z.object({name: z.string().max(200), faces: z.int().nonnegative(), startFace: z.int().nonnegative()})).max(10000),
@@ -74,7 +75,7 @@ export function meshSectionContains(geometry: MeshGeometry, axis: MeshAxis, coor
 
 const headerSchema = z.object({schemaVersion: z.literal(1), meshId: hash, units: z.literal("mm"),
   points: z.int().min(0).max(2000000), triangles: z.int().min(0).max(1000000), edges: z.int().min(0).max(2000000),
-  sectionCells: z.int().min(0).max(500000), axis: z.enum(["X", "Y", "Z"]).nullable(), coordinateMm: coordinate.nullable(),
+  sectionCells: z.int().min(0).max(CLIMOPTIX_MAX_CELLS), axis: z.enum(["X", "Y", "Z"]).nullable(), coordinateMm: coordinate.nullable(),
   motionBoundsMm: z.tuple([coordinate, coordinate]).optional(),
 });
 
