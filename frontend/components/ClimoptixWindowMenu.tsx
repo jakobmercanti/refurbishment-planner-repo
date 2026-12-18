@@ -4,12 +4,12 @@ import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const CFD_WINDOWS = [
-  { id: "studies", name: "Simulations", tab: "Simulations" },
-  { id: "boundaries", name: "Boundaries", tab: "Bounds" },
-  { id: "mesh", name: "Mesh", tab: "Mesh" },
-  { id: "physics", name: "Physics", tab: "Physics" },
-  { id: "solver", name: "Solver", tab: "Solver" },
-  { id: "results", name: "Imported results", tab: "Results" },
+  { id: "studies", name: "Simulations", tab: "Simulations", icon: "M3 4h18v6H3z M3 14h18v6H3z M7 7h1 M7 17h1" },
+  { id: "boundaries", name: "Boundaries", tab: "Bounds", icon: "M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10" },
+  { id: "mesh", name: "Mesh", tab: "Mesh", icon: "M3 3h18v18H3z M9 3v18 M15 3v18 M3 9h18 M3 15h18" },
+  { id: "physics", name: "Physics", tab: "Physics", icon: "M2 6h11a2 2 0 1 0-2-2 M2 12h17a3 3 0 1 0-3-3 M2 18h11a2 2 0 1 1-2 2" },
+  { id: "solver", name: "Solver", tab: "Solver", icon: "M3 7h3m6 0h9 M3 17h9m6 0h3 M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0" },
+  { id: "results", name: "Imported results", tab: "Results", icon: "M3 3v18h18 M8 16v-5 M13 16V5 M18 16V8" },
 ] as const;
 export type CFDWindowId = (typeof CFD_WINDOWS)[number]["id"] | "domain" | "equipment" | "adjoint" | "view" | "thermal" | "convergence" | "review";
 

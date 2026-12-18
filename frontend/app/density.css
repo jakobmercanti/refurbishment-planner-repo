@@ -164,7 +164,7 @@ body .cfx-workspace .cfx-object-group > .cfx-reorder-list > .cfx-reorder-item { 
 body .cfx-workspace :is(.cfx-study-group, .cfx-object-group) .cfx-list-header { margin-bottom: 5px; }
 body .cfx-workspace .cfx-object-group .cfx-group-actions {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: clamp(210px, 25cqw, 270px); margin-right: calc(33px + var(--density-row-padding) + var(--density-field-gap)); gap: 6px;
+  gap: 6px;
 }
 body .cfx-workspace .cfx-device-actions { width: clamp(210px, 25cqw, 270px); }
 body .cfx-workspace :is(.cfx-group-actions, .cfx-study-actions, .cfx-device-actions) > button { width: 100%; min-width: 0; }
@@ -370,8 +370,7 @@ body .cfx-workspace .cfx-review > header { display:flex; flex-wrap:wrap; }
 body .cfx-workspace .cfx-review > header .cfx-review-tabs { flex:1 1 100%; }
 body .cfx-workspace .cfx-review-tabs > button { white-space:normal; }
 body .cfx-workspace .cfx-transfer-actions { grid-template-columns:repeat(2,minmax(0,1fr)); padding:0; }
-body .cfx-workspace .cfx-study-tools { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
-body .cfx-workspace .cfx-study-tools > * { flex-shrink:0; }
+body .cfx-workspace .cfx-study-tools { flex-wrap:wrap; padding-bottom:var(--density-section-gap); }
 body .cfx-workspace .cfx-boundaries-panel > header { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
 body .cfx-workspace .cfx-boundaries-panel > header > * { flex-shrink:0; }
 body .cfx-workspace .cfx-surface-row .cfx-boundary-row-actions { grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; }
@@ -385,14 +384,14 @@ body .cfx-workspace .cfx-view-visibility-actions {
   margin-block-end: var(--density-section-gap);
 }
 :root[data-density="compact"] body .cfx-workspace .cfx-view-selector {
-  grid-template-columns: max-content minmax(0, 132px) max-content;
-  gap: 4px;
-  padding: 4px;
-  font-size: 10px;
+  grid-template-columns: max-content minmax(0, 150px) max-content;
+  gap: var(--density-section-gap);
+  padding: var(--density-window-padding);
+  font-size: var(--cfx-label-size);
 }
 :root[data-density="compact"] body .cfx-workspace .cfx-view-selector :is(button, select) {
-  font-size: 10px;
-  min-height: 23px;
+  font-size: var(--cfx-label-size);
+  min-height: var(--density-control-min-height);
   height: auto;
   padding: 3px 6px;
 }

@@ -161,7 +161,6 @@ body .new-outline-popup :is(.popup-content, .popup-actions) { padding:16px 20px;
 body .cfx-setup-window .cfx-setup-panel { padding-block:0 var(--density-window-padding); }
 body .cfx-workspace .cfx-solver-nav { margin-top:0; }
 body .cfx-workspace :is(.cfx-studies,.cfx-objects) > :first-child { margin-top:0; }
-.cfx-results > [role=tabpanel]:not([hidden]) { padding:var(--density-section-gap); border:1px solid var(--line); border-radius:var(--radius-panel); }
 .cfx-results :is([role=tabpanel], [aria-label="Worker artifacts"]) > details:not(.cfx-row-menu) { border:1px solid var(--line); border-radius:var(--radius-panel); }
 .cfx-vent-settings > header { display:flex; flex-wrap:wrap; align-items:center; gap:var(--density-section-gap); }
 .cfx-vent-settings .cfx-vent-advanced { margin-inline-end:auto; }

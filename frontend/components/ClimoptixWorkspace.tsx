@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useViewerContextMenu } from "@/lib/viewerNavigation";
 import { ClimoptixStudies } from "./ClimoptixStudies";
 import { ClimoptixReview } from "./ClimoptixReview";
@@ -187,6 +187,13 @@ export function ClimoptixWorkspace({
   const [resetting, setResetting] = useState(false);
   const defaultAbort = useRef<AbortController | null>(null);
   const [simulationTab, setSimulationTab] = useState<SimulationTab>("run");
+  // Subviews share a scrollport. A long log must not leave the next view halfway down.
+  useLayoutEffect(() => {
+    document.getElementById("cfx-setup-panel-results")?.scrollTo(0, 0);
+  }, [resultsView, issuesRequest]);
+  useLayoutEffect(() => {
+    document.getElementById("cfx-setup-panel-solver")?.scrollTo(0, 0);
+  }, [simulationTab]);
   const [showRefinements, setShowRefinements] = useState(true);
   const [inspection, setInspection] = useState<{ showRefinements: boolean; selected: string | null } | null>(null);
   const returnToSetup = () => {
@@ -971,9 +978,9 @@ export function ClimoptixWorkspace({
           hidden={!active || !setupOpen}
           title="Simulation setup"
           headerContent={<div className="cfx-header-simulation">
-            <span className="cfx-header-current" title={scenario?.name}>{scenario?.name ?? "No simulations yet"}</span>
                 <select
                   aria-label="CFD scenario"
+                  title={scenario?.name ?? "No simulations yet"}
                   value={scenario?.id ?? ""}
                   onChange={(e) => {
                     setSelectedId(e.target.value);
@@ -1092,12 +1099,16 @@ export function ClimoptixWorkspace({
                       ?.focus();
                   }}
                 >
+                  <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+                    <path d={item.icon} />
+                  </svg>
                   {item.tab}
                 </button>
               ))}
             </div>
             <CFDWindowControls>
-              {shownTab === "results" && scenario && <h2>{`Results · ${scenario.name}`}</h2>}
+              {shownTab === "results" && scenario && <h2 title={scenario.name}>{`Results · ${scenario.name}`}</h2>}
               {scenario ? <CFDWorkbenchStatus checking={busy} stale={stale} report={activeReport} failure={error || preparationError}
                 limitReached={runShowsLimit}
                 runIssue={currentJob?.error || runWorkerIssue || runConfigurationIssue || reportConfigurationIssue}

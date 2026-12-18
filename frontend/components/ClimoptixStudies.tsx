@@ -87,7 +87,7 @@ export function ClimoptixStudies({ project, scenarios, scenario, showArchived, o
         description="Back up the project and restore the selected scenario’s CFD settings. Existing shared vents are reused. Saved worker files for this scenario are permanently deleted. Undo restores the CFD settings."
         onConfirm={onReset} />
       </div>
-      <label className="cfx-check"><input type="checkbox" checked={showArchived} onChange={e => onShowArchived(e.target.checked)} />Archived</label>
+      <label className="cfx-check"><input type="checkbox" checked={showArchived} onChange={e => onShowArchived(e.target.checked)} />Show archived</label>
       <div className="cfx-history"><button disabled={!canUndo} onClick={onUndo}>Undo</button><button disabled={!canRedo} onClick={onRedo}>Redo</button></div>
       <CFDCollapseAll onToggle={open=>{
         setCollapsed(new Set(open?[]:groups.map(group=>group.id)));
@@ -115,6 +115,7 @@ export function ClimoptixStudies({ project, scenarios, scenario, showArchived, o
               <button className="cfx-collapse" aria-label={`${collapsed.has(group.id) ? "Expand" : "Collapse"} group ${group.name}`} aria-expanded={!collapsed.has(group.id)}
                 onClick={() => setCollapsed(previous => { const next = new Set(previous); if (next.has(group.id)) next.delete(group.id); else next.add(group.id); return next; })}>{collapsed.has(group.id) ? "▸" : "▾"}</button>
               <InlineName key={`${group.id}:${group.name}`} value={group.name} label={`Rename group ${group.name}`} maxLength={80} onCommit={name => renameGroup(group, name)} />
+              <small className="cfx-study-count">{members.length} {members.length === 1 ? "simulation" : "simulations"}</small>
               <div className="cfx-group-actions">
                 <button className="cfx-add-sim" aria-label={`Add simulation to ${group.name}`} disabled={resetting || scenarios.length >= 100} onClick={event => { setCollapsed(v => new Set([...v].filter(id => id !== group.id))); onAdd(group.name, event.currentTarget); }}>+ sim</button>
               </div>
@@ -214,17 +215,17 @@ export function ClimoptixStudies({ project, scenarios, scenario, showArchived, o
                         const opener = event.currentTarget.closest(".cfx-study-row")?.querySelector<HTMLButtonElement>(".cfx-study-actions > button") ?? event.currentTarget;
                         event.currentTarget.closest("details")!.open = false; onClean(s.id, opener);
                       }}>Clean simulation</button>
-                    <button aria-label={`Delete ${s.name}`} className="cfx-danger" disabled={busy(s) || entry?.dispatched}
-                      title={entry?.dispatched ? "Recover the previous submission before deleting this simulation" : undefined} onClick={event => {
-                        const opener = event.currentTarget.closest(".cfx-study-row")?.querySelector<HTMLButtonElement>(".cfx-study-actions > button") ?? event.currentTarget;
-                        onDelete(s.id, opener);
-                      }}>Delete</button>
                     <button disabled={busy(s) || entry?.dispatched} onClick={() => onChange({ ...s, archived: !s.archived }, true)}>{s.archived ? "Unarchive" : "Archive"}</button>
                     <label>Move to group<select aria-label={`Move ${s.name} to group`} value={group.id} onChange={e => {
                       const target = groups.find(g => g.id === e.target.value)!;
                       e.currentTarget.closest("details")!.open = false;
                       onOrder(moveStudy(scenarios, s.id, target.name, scenarios.filter(v => sameGroup(v.group, target.name)).length), groups);
                     }}>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+                    <button aria-label={`Delete ${s.name}`} className="cfx-danger" disabled={busy(s) || entry?.dispatched}
+                      title={entry?.dispatched ? "Recover the previous submission before deleting this simulation" : undefined} onClick={event => {
+                        const opener = event.currentTarget.closest(".cfx-study-row")?.querySelector<HTMLButtonElement>(".cfx-study-actions > button") ?? event.currentTarget;
+                        onDelete(s.id, opener);
+                      }}>Delete</button>
                   </CFDRowMenu>
                   {(job || entry?.submitting || entry?.dispatched) && <div className="cfx-study-status" id={`cfx-study-progress-${s.id}`} hidden={collapsedStatus.has(s.id)}>
                     <CFDJobProgress job={job} name={s.name} operation={entry?.operation} pending={entry?.submitting || entry?.dispatched ? phase : undefined} onDetails={() => onOpenMonitor(s.id)} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { getEngineeringUnitsSnapshot, getServerEngineeringUnitsSnapshot, parseEngineeringUnits, subscribeEngineeringUnits } from "@/lib/appPreferences";
 import { engineeringDisplay } from "@/lib/cfdUnits";
 import { CFDConfirmAction } from "./CFDConfirmAction";
@@ -25,6 +25,7 @@ function NumberInput({
   const [draft, setDraft] = useState(String(value)),
     [lastValue, setLastValue] = useState(value);
   const [error, setError] = useState<string>();
+  const errorId = useId();
   if (value !== lastValue) {
     setLastValue(value);
     setDraft(String(value));
@@ -41,7 +42,8 @@ function NumberInput({
         min={min}
         max={max}
         disabled={disabled}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={!disabled && error ? true : undefined}
+        aria-describedby={!disabled && error ? errorId : undefined}
         onChange={(e) => { setDraft(e.target.value); setError(undefined); }}
         onBlur={() => {
           const next = Number(draft);
@@ -65,7 +67,7 @@ function NumberInput({
           }
         }}
       />
-      {!disabled && error && <span role="alert" className="cfx-error">{error}</span>}
+      {!disabled && error && <span id={errorId} role="alert" className="cfx-error">{error}</span>}
     </label>
   );
 }

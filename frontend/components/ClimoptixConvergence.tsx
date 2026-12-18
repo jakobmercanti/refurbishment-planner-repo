@@ -107,6 +107,7 @@ export function ClimoptixConvergence({
   onClear,
   name,
   workerSource,
+  emptyMessage,
   target,
 }: {
   state?: ConvergenceLog;
@@ -114,6 +115,7 @@ export function ClimoptixConvergence({
   onClear: () => void;
   name?: string;
   workerSource?: string;
+  emptyMessage?: string;
   target?: number;
 }) {
   const [selectedFields, setSelectedFields] = useState<string[] | null>(null);
@@ -155,7 +157,7 @@ export function ClimoptixConvergence({
       data-cfx-collapse-root={workerSource?undefined:true}
     >
       {!workerSource&&<div className="cfx-inline-toolbar"><h3>Convergence monitor</h3><CFDCollapseAll/></div>}
-      <details open><summary>Convergence{name ? ` · ${name}` : ""} · residuals</summary>
+      <details open><summary>{workerSource ? "Convergence & residuals" : `Convergence${name ? ` · ${name}` : ""} · residuals`}</summary>
       <p className="cfx-caption">{workerSource || "External log · unverified · session only"}</p>
       {!workerSource && <p className="cfx-caption">Import an OpenFOAM log to inspect external residuals; imported logs are not verified worker results.</p>}
       {!workerSource && <label className="cfx-file">
@@ -201,49 +203,23 @@ export function ClimoptixConvergence({
         </div>
       )}
       {!state.samples.length ? (
-        <p>No residual samples.</p>
+        <p className="cfx-caption">{emptyMessage ?? "No residual samples."}</p>
       ) : (
         <>
-          <div className="cfx-grid"><label>Residuals to display<select aria-label="Residuals to display" value="" onChange={event => {
+          <div className="cfx-grid cfx-residual-controls"><label>Residuals to display<select aria-label="Residuals to display" value="" onChange={event => {
             const field=event.target.value;
             setSelectedFields(field==="all"?series.map(([name])=>name):field==="defaults"?null:activeFields.includes(field)?activeFields.filter(name=>name!==field):[...activeFields,field]);
           }}>
             <option value="">Choose residual graphs…</option><option value="defaults">Restore default graphs · Ux, Uy, Uz, p</option><option value="all">Show all residual graphs</option>
             {series.map(([field]) => <option key={field} value={field}>{activeFields.includes(field)?"✓ ":""}{field}</option>)}
           </select></label><label>Residual measure<select aria-label="Residual measure" value={metric} onChange={event=>setMetric(event.target.value as typeof metric)}><option value="initial">Initial residuals</option><option value="final">Final linear-solver residuals</option></select></label></div>
-          <p className="cfx-caption">One initial value per field and outer step; final values use the last correction in that step. Zero values sit at the display floor 10⁻¹²; original logs are unchanged.</p>
-          {!shown.length&&<p>No graphs selected. Add a residual from the dropdown.</p>}
-          <div ref={grid} className="cfx-residual-grid">{shown.map(([graphField]) => <figure key={graphField}><figcaption>{graphField} · {metric === "initial" ? "Initial residuals" : "Final linear-solver residuals"}</figcaption>
-          <svg
-            viewBox={`0 0 ${plotWidth} ${plotHeight}`}
-            role="img"
-            aria-label={`${metric === "initial" ? "Residual" : "Final residual"} graph for ${graphField}`}
-          >
-            {[-12, -9, -6, -3, 0].map((tick) => {
-              const y = bottom - (tick + 12) * (bottom - 29) / 12;
-              return (
-                <g key={tick}>
-                  <line
-                    x1="47"
-                    x2={right}
-                    y1={y}
-                    y2={y}
-                    stroke="currentColor"
-                    opacity=".15"
-                  />
-                  <text x="3" y={y + 4} fill="currentColor" fontSize="11">
-                    10^{tick}
-                  </text>
-                </g>
-              );
-            })}
-            {metric === "initial" && target != null && Number.isFinite(target) && target >= 1e-12 && target < 1 && <g className="cfx-residual-target">
-              <line x1="47" x2={right} y1={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12}
-                y2={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12} stroke="currentColor" strokeDasharray="5 4" opacity=".7" />
-              <text x={right} y={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12 - 5} textAnchor="end" fill="currentColor" fontSize="11">Target {target.toExponential(0)}</text>
-            </g>}
-            {shown.filter(([field])=>field===graphField).map(([field, data]) => {
+          <p className="cfx-caption">{metric === "initial" ? "Each point shows the initial residual at the start of an outer step." : "Each point shows the final residual of the last correction in an outer step."} Zeros plot at 10⁻¹². The log retains the original values.</p>
+          {!shown.length && <p>Select a field from the residuals menu to show its graph.</p>}
+          <div ref={grid} className="cfx-residual-grid">
+            {shown.map(([field, data]) => {
               const i = series.findIndex(([name]) => name === field);
+              const colour = LEVEL_COLOURS[i % LEVEL_COLOURS.length];
+              const latest = data[data.length - 1][metric].toExponential(2);
               const stride = Math.max(1, Math.ceil(data.length / 1000));
               const point = (sample: ResidualSample) => [
                 47 + (sample.iteration / maxIteration) * (right - 47),
@@ -260,47 +236,66 @@ export function ClimoptixConvergence({
                 .map((sample) => point(sample).join(","))
                 .join(" ");
               const [x, y] = point(data[data.length - 1]);
-              const colour = LEVEL_COLOURS[i % LEVEL_COLOURS.length];
               return (
-                <g key={field}>
-                  <polyline
-                    points={points}
-                    fill="none"
-                    stroke={colour}
-                    strokeWidth="2"
-                  />
-                  <circle cx={x} cy={y} r="2.5" fill={colour}>
-                    <title>{`${field}: ${data[data.length - 1][metric].toExponential(2)}`}</title>
-                  </circle>
-                </g>
+                <figure key={field}>
+                  <figcaption>
+                    <span><i aria-hidden="true" style={{ background: colour }} />{field} · {metric === "initial" ? "Initial residuals" : "Final linear-solver residuals"}</span>
+                    <strong title="Latest residual"><span className="sr-only">Latest residual </span>{latest}</strong>
+                  </figcaption>
+                  <svg
+                    viewBox={`0 0 ${plotWidth} ${plotHeight}`}
+                    role="img"
+                    aria-label={`${metric === "initial" ? "Residual" : "Final residual"} graph for ${field}`}
+                  >
+                    {[-12, -9, -6, -3, 0].map((tick) => {
+                      const y = bottom - (tick + 12) * (bottom - 29) / 12;
+                      return (
+                        <g key={tick}>
+                          <line
+                            x1="47"
+                            x2={right}
+                            y1={y}
+                            y2={y}
+                            stroke="currentColor"
+                            opacity=".15"
+                          />
+                          <text x="3" y={y + 4} fill="currentColor" fontSize="11">
+                            10<tspan baselineShift="super" fontSize="8">{tick}</tspan>
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {metric === "initial" && target != null && Number.isFinite(target) && target >= 1e-12 && target < 1 && <g className="cfx-residual-target">
+                      <line x1="47" x2={right} y1={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12}
+                        y2={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12} stroke="currentColor" strokeDasharray="5 4" opacity=".7" />
+                      <text x={right} y={bottom - (Math.log10(target) + 12) * (bottom - 29) / 12 - 5} textAnchor="end" fill="currentColor" fontSize="11">Target {target.toExponential(0)}</text>
+                    </g>}
+                    <polyline
+                      points={points}
+                      fill="none"
+                      stroke={colour}
+                      strokeWidth="2"
+                    />
+                    <circle cx={x} cy={y} r="2.5" fill={colour}>
+                      <title>{`${field}: ${latest}`}</title>
+                    </circle>
+                    <text x="47" y={plotHeight - 10} fill="currentColor" fontSize="11">
+                      0
+                    </text>
+                    <text
+                      x={right}
+                      y={plotHeight - 10}
+                      textAnchor="end"
+                      fill="currentColor"
+                      fontSize="11"
+                    >
+                      {maxIteration} iterations / time steps
+                    </text>
+                  </svg>
+                </figure>
               );
             })}
-            <text x="47" y={plotHeight - 10} fill="currentColor" fontSize="11">
-              0
-            </text>
-            <text
-              x={right}
-              y={plotHeight - 10}
-              textAnchor="end"
-              fill="currentColor"
-              fontSize="11"
-            >
-              {maxIteration} iterations / time steps
-            </text>
-          </svg>
-          </figure>)}</div>
-          <ul className="cfx-residual-legend">
-            {shown.map(([field, data]) => (
-              <li key={field}>
-                <i
-                  style={{
-                    background: LEVEL_COLOURS[series.findIndex(([name]) => name === field) % LEVEL_COLOURS.length],
-                  }}
-                />
-                {field}: {data[data.length - 1][metric].toExponential(2)}
-              </li>
-            ))}
-          </ul>
+          </div>
         </>
       )}
       </details>

@@ -19,6 +19,7 @@ import "./density.css";
 import "./cfd-slices.css";
 import "./cfd-adjoint.css";
 import "./ui-controls.css";
+import "./climoptix-workbench.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.freefloorplan3d.com"),

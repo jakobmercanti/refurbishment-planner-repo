@@ -128,10 +128,14 @@ export function ClimoptixWorkerMonitor({adapter, job, name, older, onVTK, onPhys
       <button onClick={retryResult}>Retry loading results</button></div>}
     {noResult&&<p>No native result manifest was produced for this {phase.toLowerCase()} job. Available solver logs are shown below.</p>}
     </details>}
-    <details open><summary>Convergence &amp; residuals</summary>
     <ClimoptixConvergence name={name} target={result?.convergence?.target} workerSource={`Authenticated worker · job ${job.id}${older ? " · older setup: not the current configuration" : " · pinned setup revision"}`}
+      emptyMessage={job.operation === "mesh" ? "Mesh checks produce no residuals. Run the solver to see convergence graphs here."
+        : logError ? "Residuals are unavailable while the worker log is disconnected."
+        : !logLoaded ? "Loading the worker log…"
+        : !terminalJob(job) ? "Graphs will appear when the solver reports its first residuals."
+        : "The worker log contains no residual samples."}
       state={{file:null, samples:log.samples, truncated:log.truncated, reading:false, error:""}} onImport={() => {}} onClear={() => {}} />
-    </details><details open><summary>Worker telemetry</summary><CFDWorkerTelemetry data={telemetry} result={result} jobId={job.id}/></details>
+    <details open><summary>Worker telemetry</summary><CFDWorkerTelemetry data={telemetry} result={result} jobId={job.id}/></details>
     {result && <CFDResultFiles key={job.id} adapter={adapter} job={job} result={result} onVTK={onVTK}/>}
     <details open={failed || !!meshWarnings.length}><summary>Bounded native solver log</summary><pre className="cfx-native-log">{text.slice(-64000)}</pre></details>
   </section>;

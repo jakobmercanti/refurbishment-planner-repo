@@ -36,8 +36,10 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
     if (!issuesRequest) return;
     document.getElementById(`${prefix}-warnings`)?.focus({ preventScroll: true });
   }, [issuesRequest, prefix]);
-  const diagnostics = !stale ? report?.diagnostics.filter(d =>
-    !(workerConnected && d.code === "preparation-only") && (severity === "all" || d.severity === severity)) ?? [] : [];
+  const current = stale ? [] : report?.diagnostics.filter(d => !(workerConnected && d.code === "preparation-only")) ?? [];
+  const diagnostics = current.filter(d => severity === "all" || d.severity === severity);
+  const issueCount = current.filter(d => d.severity !== "info").length
+    + [preparationIssue, workerIssue, submissionError || configurationIssue].filter(Boolean).length;
   const save = (kind: "zip" | "summary") => {
     if (!report || stale || blocked) return;
     try {
@@ -54,7 +56,7 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
             event.preventDefault();
             const at = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : (index + (event.key === "ArrowLeft" ? TABS.length - 1 : 1)) % TABS.length;
             setTab(TABS[at][0]); document.getElementById(`${prefix}-${TABS[at][0]}`)?.focus();
-          }}>{title}{id === "warnings" && report && !stale ? ` (${report.diagnostics.filter(d => d.severity !== "info").length})` : ""}</button>)}
+          }}>{title}{id === "warnings" && (issueCount || (report && !stale)) ? ` (${issueCount})` : ""}</button>)}
       </div>
       <WindowHelpButton title="Simulation review and transfer" steps={[
         { heading: "Checks and exports", text: "Checks refresh after committed edits. Use Refresh checks to retry. JSON transfers editable simulation settings; Import creates a separate simulation. Preparation ZIP and preflight exports are handoffs, not runnable OpenFOAM cases or computed results. Stale reports cannot be exported as current preparation." },
@@ -70,10 +72,8 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
       {report && !stale && <div className="cfx-review-outcome" role="status">
         {!scenario.seed ? <p>Choose a seed room in Domain to define the simulation&apos;s connected air volume.</p> :
           !report.surface.exportable && !report.validation.errors ? <p>No exportable boundary is available. Refresh checks and review the geometry diagnostics.</p> : null}
-        {report.diagnostics.filter(d => d.severity === "error").map((d, i) => <p key={`${d.code}:${i}`}>
-          {d.message} {d.repair} {d.objectId && <button onClick={() => onInspect(d.objectId!, d.group)}>Inspect</button>}
-        </p>)}
-        {report.surface.exportable && !report.validation.errors && <p>Preparation passed for {report.domain.includedRoomIds.length} connected rooms and {report.surface.triangleCount} boundary triangles. This is not a completed mesh or solver result.</p>}
+        {!!report.validation.errors && <p>Review the blocking issues in Preflight diagnostics.</p>}
+        {report.surface.exportable && !report.validation.errors && <p>Preparation passed · {report.domain.includedRoomIds.length} {report.domain.includedRoomIds.length === 1 ? "room" : "rooms"} · {report.surface.triangleCount} boundary triangles. Meshing and solving are separate steps.</p>}
       </div>}
       </details>
       {workerIssue && <article className="cfx-diagnostic error" role="alert"><strong>Worker cannot start a solver run</strong><p>{workerIssue}</p>
@@ -92,21 +92,24 @@ export function ClimoptixReview({ scenario, report, revision, stale, blocked, on
         const copy = diagnosticCopy(d, target, scenario, report, openingNames);
         const message = copy.message;
         const nextStep = copy.repair;
-        const nextStepId = d.objectId ? undefined : `${prefix}-diagnostic-${index}`;
+        const nextStepId = nextStep ? `${prefix}-diagnostic-${index}` : undefined;
         return <article className={`cfx-diagnostic cfx-diagnostic-row ${d.severity}`} key={`${d.code}:${d.objectId}:${index}`}
           onPointerEnter={() => setHovered(target ? d.objectId : null)} onPointerLeave={() => setHovered(null)}
           onFocus={() => setFocused(target ? d.objectId : null)} onBlur={() => setFocused(null)}
           tabIndex={d.objectId ? undefined : 0} aria-describedby={nextStepId}>
-          <div className="cfx-diagnostic-copy" title={`${message}\n${nextStep}`}>
+          <div className="cfx-diagnostic-copy">
             <strong>{d.severity === "error" ? "Blocking" : d.severity === "warning" ? "Warning" : "Info"} · {d.group}{copy.label && ` · ${copy.label}`}</strong>
             <p>{message}</p>
+            {nextStep && <small id={nextStepId}>{nextStep}</small>}
           </div>
-          <button aria-label={copy.label ? `Inspect ${copy.label}` : `Inspect ${d.group} settings`} data-field-help={`${message} ${nextStep}`} onClick={() => { clearHighlight(); onInspect(d.objectId ?? d.group, d.group); }}>Inspect</button>
-          {d.code === "laminar-inlet-reynolds" && onVentilationModel && <button onClick={onVentilationModel}>Use k-epsilon ventilation model</button>}
-          {nextStepId && <span id={nextStepId} hidden>{nextStep}</span>}
+          <div className="cfx-diagnostic-actions">
+            <button aria-describedby={nextStepId} aria-label={copy.label ? `Inspect ${copy.label}` : `Inspect ${d.group} settings`} data-field-help={`${message} ${nextStep}`} onClick={() => { clearHighlight(); onInspect(d.objectId ?? d.group, d.group); }}>Inspect</button>
+            {d.code === "laminar-inlet-reynolds" && onVentilationModel && <button onClick={onVentilationModel}>Use k-epsilon ventilation model</button>}
+          </div>
         </article>;
       })}
-      {!report ? <p>No validation report yet.</p> : !stale && !diagnostics.length ? <p>No diagnostics for this filter.</p> : null}
+      {!report ? <p>No validation report yet.</p> : !stale && !diagnostics.length &&
+        <p>{current.length ? "No diagnostics for this filter." : "No preflight diagnostics to show."}</p>}
       </details>
     </section>
     <section role="tabpanel" id={`${prefix}-panel-transfer`} aria-labelledby={`${prefix}-transfer`} hidden={tab !== "transfer"}>

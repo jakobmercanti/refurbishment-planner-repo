@@ -330,8 +330,8 @@
 }
 .cfx-diagnostic-row:is(:hover, :focus-within) { background: var(--surface-muted); }
 .cfx-diagnostic-copy { display: grid; min-width: 0; gap: 2px; }
-.cfx-diagnostic-copy > :is(strong, p) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cfx-diagnostic-copy > strong { font-size: calc(9px * var(--density-font-scale, 1)); color: var(--muted); }
+.cfx-diagnostic-copy > :is(strong, p, small) { min-width: 0; overflow-wrap: anywhere; }
+.cfx-diagnostic-copy > strong { font-size: calc(11.5px * var(--density-font-scale, 1)); color: var(--muted); }
 .cfx-diagnostic-copy > p { font-weight: 650; line-height: 1.35; }
 .cfx-diagnostic-filters > select { width: auto; flex: 0 1 185px; min-width: 0; }
 .cfx-viewer {
@@ -506,11 +506,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
 }
-.cfx-convergence {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  padding: 12px;
-}
+.cfx-convergence { min-width: 0; }
 .cfx-convergence p {
   line-height: 1.6;
   color: var(--muted);
@@ -529,14 +525,6 @@
   max-height: 320px;
   height: auto;
 }
-.cfx-residual-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  list-style: none;
-  padding: 0;
-  font-size: 11px;
-}
 .cfx-refinement-legend {
   display: flex;
   flex-wrap: wrap;
@@ -552,16 +540,6 @@
 }
 .cfx-refinement-legend i {
   flex: 0 0 9px;
-}
-.cfx-residual-legend li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.cfx-residual-legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
 }
 .cfx-vtk-toolbar {
   padding: 10px;
@@ -731,24 +709,21 @@
 .floating-toolbar-header-content { min-width: 0; touch-action: auto; }
 .cfx-header-simulation { display: flex; gap: 6px; align-items: center; justify-content: flex-end; min-width: 0; font-size: calc(12px * var(--density-font-scale, 1)); }
 .cfx-header-simulation .cfx-state { font-size: inherit; }
-.cfx-header-current { display: none; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cfx-header-simulation select { flex: 0 1 clamp(90px, 23cqw, 300px); min-width: 0; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .cfx-setup-heading:has(> .cfx-phase-select) { padding: 0; border: 0; }
 .cfx-phase-label { display: none; }
-.cfx-setup-heading > .cfx-phase-select { padding: 4px 8px; }
-@container cfx-window (max-width: 380px) {
+.cfx-setup-heading > .cfx-phase-select { padding: var(--density-section-gap) var(--window-side-padding) 0; }
+@container cfx-window (max-width: 560px) {
   .cfx-setup-window > .floating-toolbar-titlebar > strong { display: none; }
   .cfx-setup-window > .floating-toolbar-titlebar:has(.floating-toolbar-header-content) { grid-template-columns: 20px 18px minmax(0, 1fr) auto; }
-  .cfx-header-simulation .cfx-state { display: none; }
+  .cfx-header-simulation select { flex: 1 1 auto; }
 }
-@container cfx-window (max-width: 480px) {
-  .cfx-header-simulation select { display: none; }
-  .cfx-header-current { display: block; }
+@container cfx-window (max-width: 460px) {
+  .cfx-header-simulation .cfx-state { display: none; }
 }
 .compact-workspace .cfx-setup-window > .floating-toolbar-titlebar:has(.floating-toolbar-header-content) { grid-template-columns: 18px minmax(0, 1fr) auto; }
 .compact-workspace .cfx-setup-window > .floating-toolbar-titlebar > strong { display: none; }
-.compact-workspace .cfx-header-simulation select { display: none; }
-.compact-workspace .cfx-header-current { display: block; }
+.compact-workspace .cfx-header-simulation select { flex: 1 1 auto; }
 .compact-workspace .floating-toolbar.cfx-setup-window,
 .compact-workspace .floating-toolbar.cfx-independent-window,
 .compact-workspace .floating-toolbar.cfx-refinement-editor,
@@ -811,6 +786,10 @@
   margin: 0 var(--window-side-padding) var(--density-field-gap);
 }
 .cfx-workspace .cfx-setup-tabs > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--density-section-gap);
   padding: 8px 3px;
   font-size: 11px;
   overflow: hidden;
@@ -1067,7 +1046,7 @@
   grid-template-columns: repeat(3, minmax(46px, 1fr));
   flex: none;
   gap: 3px;
-  font-size: .85em;
+  font-size: max(11px, calc(11px * var(--density-font-scale, 1)));
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1076,14 +1055,16 @@
   --control-hover-bg:var(--phase-bg); --control-hover-text:var(--phase-text); --control-hover-border:var(--phase-text);
   padding:3px 6px; border:0; min-height:0; border-radius:3px; text-align:center; font:inherit;
 }
-/* Mesh is a link inside a status badge, so action-button theme/density rules
-   must not change its shape or size relative to the Run and Post badges. */
+/* Stage links retain the same footprint as disabled status badges. */
 body .cfx-workspace .cfx-study-phases > button[data-state] {
-  padding:3px 6px !important; min-height:0 !important; border-radius:3px !important; font:inherit !important;
+  padding: 3px 6px !important;
+  min-height: max(24px, calc(var(--density-control-min-height) - 4px)) !important;
+  border-radius: 5px !important;
+  font: inherit !important;
 }
 .cfx-workspace .cfx-study-phases > button:disabled { opacity: 1; }
 .cfx-workspace .cfx-study-phases > button:enabled { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.cfx-workspace .cfx-study-name[data-selected="true"] { background: var(--deep); color: var(--primary-action-text); border-radius: var(--radius-control); }
+.cfx-workspace .cfx-study-name[data-selected="true"] { background: var(--ui-button-activeBackground); color: var(--ui-button-activeText); border-radius: var(--radius-control); }
 .cfx-workspace .cfx-study-name > button.cfx-study-description { flex: 1; justify-content: start; min-height: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
 .cfx-workspace .cfx-study-name > button.cfx-study-description small { max-width: 55%; }
 .cfx-workspace .cfx-study-phases [data-state="pending"] { --phase-text:#b42318; --phase-bg:#ffe7e4; color:var(--phase-text); background:var(--phase-bg); }
@@ -1231,17 +1212,17 @@ body .cfx-workspace .cfx-study-phases > button[data-state] {
   }
 }
 @container cfx-setup (max-width: 620px) {
-  .cfx-study-group .cfx-group-heading {
+  .cfx-study-group:not(.cfx-object-group) .cfx-group-heading {
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr) var(--cfx-study-menu-width);
   }
-  .cfx-study-group .cfx-group-heading > .cfx-inline-name { grid-column: 2 / -1; }
-  .cfx-study-group .cfx-group-actions {
+  .cfx-study-group:not(.cfx-object-group) .cfx-group-heading > .cfx-inline-name { grid-column: 2 / -1; }
+  .cfx-study-group:not(.cfx-object-group) .cfx-group-actions {
     grid-column: 2; grid-row: 2; justify-self: end; width: var(--cfx-study-button-width);
   }
-  .cfx-study-group .cfx-group-heading > .cfx-row-menu { grid-column: 3; grid-row: 2; }
+  .cfx-study-group:not(.cfx-object-group) .cfx-group-heading > .cfx-row-menu { grid-column: 3; grid-row: 2; }
   .cfx-study-row { grid-template-areas: "study study study" ". actions menu"; }
-  .cfx-workspace .cfx-study-group :is(.cfx-study-name, .cfx-study-actions > button, .cfx-group-actions > button, .cfx-study-row > .cfx-row-menu > summary) {
+  .cfx-workspace .cfx-study-group:not(.cfx-object-group) :is(.cfx-study-name, .cfx-study-actions > button, .cfx-group-actions > button, .cfx-study-row > .cfx-row-menu > summary) {
     min-height: 40px;
   }
 }
@@ -1279,7 +1260,6 @@ body .cfx-workspace .cfx-study-phases > button[data-state] {
 @media (max-width: 700px) {
   .cfx-viewer > footer:has(.cfx-patch-legend) { display:grid; }
 }
-.cfx-workbench-status .cfx-run-issue { display: block; color: var(--fail); }
 .cfx-setup-window .cfx-header-simulation .cfx-refresh-checks {
   flex: none;
   white-space: nowrap;
@@ -1297,7 +1277,6 @@ body .cfx-workspace .cfx-study-phases > button[data-state] {
   .cfx-return-label { display: none; }
 }
 .cfx-mesh-inspection { display:grid; gap:var(--density-section-gap); min-width:0; }
-body .cfx-workspace .cfx-results > .cfx-mesh-tab[role="tabpanel"] { padding:0; border:0; border-radius:0; }
 .cfx-mesh-inspection > details { border:1px solid var(--line); border-radius:var(--radius-panel); padding:var(--density-window-padding); min-width:0; margin:0; }
 body .cfx-workspace .cfx-mesh-inspection > details:not(.cfx-row-menu) + details:not(.cfx-row-menu) { margin-block-start:0; }
 body .cfx-workspace .cfx-mesh-inspection .cfx-mesh-inspection-fields { display:grid; gap:var(--density-field-gap); min-width:0; margin:0; padding:0; border:0; }
@@ -1329,7 +1308,6 @@ body .cfx-workspace .cfx-probe-heading .cfx-probe-actions { margin:0; }
 .cfx-probe-coordinates { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--density-field-gap); min-width:0; }
 .cfx-probe-coordinates label { min-width:0; }
 body .cfx-workspace .cfx-probe-coordinates input { font:400 calc(11.5px * var(--density-font-scale,1)) var(--font-sans); }
-body .cfx-workspace .cfx-results > .cfx-monitor-tab[role="tabpanel"] { border:0; padding:0; }
 @container cfx-setup (max-width:300px) { .cfx-probe-heading { grid-template-columns:minmax(0,1fr); } }
 .cfx-mesh-inspection input[type="range"] { margin-inline:0; }
 @container cfx-setup (max-width:360px) {
@@ -1337,15 +1315,14 @@ body .cfx-workspace .cfx-results > .cfx-monitor-tab[role="tabpanel"] { border:0;
 }
 
 /* Object group commands share the same action columns as their member rows. */
-.cfx-workspace .cfx-object-group .cfx-list-header > .cfx-group-heading { padding-right:var(--density-row-padding); gap:var(--density-field-gap); }
-.cfx-workspace .cfx-object-group .cfx-group-actions { flex:0 0 198px; gap:6px; }
+.cfx-workspace .cfx-object-group .cfx-group-actions { flex: 0 0 var(--cfx-object-actions); gap: 6px; }
 .cfx-workspace .cfx-object-group .cfx-group-heading > .cfx-row-menu { flex:0 0 34px; }
 .cfx-workspace .cfx-boundary-group .cfx-list-header > .cfx-group-heading { padding-right:12px; }
 .cfx-solar-reading { display:block; white-space:nowrap; padding:4px 7px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel); color:var(--ink); font-size:11px; font-weight:400; box-shadow:0 2px 6px #0002; }
 
-@container equipment-list (max-width:390px) {
+@container equipment-list (max-width:500px) {
   .cfx-workspace .cfx-object-group .cfx-list-header > .cfx-group-heading { display:grid; grid-template-columns:32px minmax(0,1fr) 34px; }
-  .cfx-workspace .cfx-object-group .cfx-group-actions { grid-column:1/-1; grid-row:2; justify-self:end; width:min(198px,100%); }
+  .cfx-workspace .cfx-object-group .cfx-group-actions { grid-column:1/-1; grid-row:2; justify-self:end; width:var(--cfx-object-actions); }
   .cfx-workspace .cfx-object-group .cfx-group-heading > .cfx-row-menu { grid-column:3; grid-row:1; }
 }
 

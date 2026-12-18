@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { CFDReport } from "@/lib/climoptix";
-import type { CFDWorkerJob } from "@/lib/climoptixJobs";
+import { terminalJob, type CFDWorkerJob } from "@/lib/climoptixJobs";
 import type { RailwayCFDWorker } from "@/lib/railwayCFDWorker";
 import { useCFDResult } from "./useCFDResult";
 import { CFDResultFiles } from "./CFDResultFiles";
@@ -130,7 +130,19 @@ export function ClimoptixResults({adapter,job,older,report,initialFile,initialPr
     {(older||error)&&<details open><summary>Result status</summary>{older&&<p className="cfx-notice">This job belongs to an older setup. Its planes use the submitted coordinates. Choose Planes only to hide the current building.</p>}
     {error&&<div role="alert" className="cfx-error">Native result retrieval failed: {error}<button onClick={retry}>Retry loading results</button></div>}</details>}
     {result&&adapter&&job?<CFDResultFiles key={job.id} adapter={adapter} job={job} result={result} onVTK={(file,buildingPlane)=>{add([file],true,loadGeneration);if(buildingPlane)onScene?.(file,historical);}}/>:
-      <details open><summary>Online results folder</summary><p>{job?missing?"No native result manifest was retained for this job.":"Results are available after the worker finishes. You can return to Monitor to follow its current phase.":"Run a simulation to create its private online folder and verified post-processing downloads. You can also import an existing result below."}</p></details>}
+      <details open><summary>Online results folder</summary>
+        {!job ? <p>Run a simulation for verified results or import a result layer below.</p> : <>
+          <p>{!adapter ? "Connect to the worker to load this job’s results."
+            : error ? "The results folder is unavailable."
+            : !terminalJob(job) ? "Results will appear after the worker finishes."
+            : missing ? "No results folder was retained for this job."
+            : "Loading the results folder…"}</p>
+          {adapter && <button type="button" onClick={() => {
+            setSubview("monitor");
+            document.getElementById("results-tab-monitor")?.focus();
+          }}>Open Monitor</button>}
+        </>}
+      </details>}
     <details open={!files.length}><summary>Cached result layers · {files.length} loaded</summary>
       <label className="cfx-file">Import surface, plane or scalar volume<input type="file" multiple accept=".vtk,.vtp,.vti" aria-label="Import result layers" onChange={event=>{add(Array.from(event.target.files??[]),false);setSubview("slices");event.target.value="";}}/></label>
       <p className="cfx-caption">ASCII .vtk/.vtp surfaces or planes; .vti structured scalar volumes. Up to 25 MB per file, eight layers / 64 MB total. Never changes simulation inputs.</p>

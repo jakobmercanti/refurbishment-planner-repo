@@ -7,6 +7,9 @@ import { WindowHelpButton } from "./WindowHelpButton";
 import type { MeshAxis, MeshDisplay } from "@/lib/cfdMeshInspection";
 import { meshSectionContains } from "@/lib/cfdMeshInspection";
 
+// Keep display ticks compact while preserving precision in the editable field.
+const tickMetres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 4 });
+
 export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup, onOpenDiagnostics}: {
   inspection: ReturnType<typeof useCFDMeshInspection>; onOpenMeshSetup: () => void;
   onOpenDiagnostics?: () => void;
@@ -85,10 +88,17 @@ export function CFDMeshInspectionPanel({inspection: state, onOpenMeshSetup, onOp
             validate={value => value < metres(inspection.min) || value > metres(inspection.max) ? `Use ${metres(inspection.min)} to ${metres(inspection.max)} m.` : undefined}
             onChange={value => inspection.setCoordinate(value * 1000)} />
         </div>
-        <label>Position · {metres(inspection.coordinateMm)} m<input type="range" aria-label="Mesh section position"
-          min={inspection.min} max={inspection.max} step={(inspection.max - inspection.min) / 500} value={inspection.coordinateMm}
-          aria-valuetext={`${inspection.axis} = ${metres(inspection.coordinateMm)} metres`}
-          onChange={event => inspection.setCoordinate(Number(event.target.value))} /></label>
+        <label className="cfx-section-position">
+          <span aria-hidden="true">
+            <span>{tickMetres.format(inspection.min / 1000)} m</span>
+            <strong>{inspection.axis} = {tickMetres.format(inspection.coordinateMm / 1000)} m</strong>
+            <span>{tickMetres.format(inspection.max / 1000)} m</span>
+          </span>
+          <input type="range" aria-label="Mesh section position"
+            min={inspection.min} max={inspection.max} step={(inspection.max - inspection.min) / 500} value={inspection.coordinateMm}
+            aria-valuetext={`${inspection.axis} = ${metres(inspection.coordinateMm)} metres`}
+            onChange={event => inspection.setCoordinate(Number(event.target.value))} />
+        </label>
         <div className="cfx-equal-actions"><button type="button" disabled={inspection.coordinateMm <= inspection.min} onClick={() => inspection.step(-1)} aria-label="Previous mesh section">Previous section</button>
           <button type="button" disabled={inspection.coordinateMm >= inspection.max} onClick={() => inspection.step(1)} aria-label="Next mesh section">Next section</button>
           <button type="button" onClick={inspection.center}>Center section</button><button type="button" onClick={() => { inspection.setAxis("Z"); inspection.center(); }}>Reset section</button></div>

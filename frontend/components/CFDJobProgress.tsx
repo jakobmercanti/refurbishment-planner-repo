@@ -11,10 +11,10 @@ export function CFDJobProgress({ job, name, operation, pending, onDetails }: { j
   const progress = value == null ? "progress not reported" : `${Math.floor(value*10)/10}%`;
   const basis = job?.progressBasis === "iterationBudget" ? " of iteration budget" : job?.progressBasis === "steps" ? " of phase steps" : "";
   const text = [phase, finished ? null : progress + basis, message].filter(Boolean).join(" · ");
-  const fillWidth = value == null ? finished ? "0%" : "35%" : `${value}%`;
-  return <div className={`cfx-job-progress${failed ? " failed" : ""}${idle ? " idle" : value == null && !finished ? " indeterminate" : ""}`} role={finished ? "status" : "progressbar"} aria-label={`${name} ${finished ? "job status" : "phase progress"}`}
+  const fillWidth = value == null ? "100%" : `${value}%`;
+  return <div data-phase={job?.phase} className={`cfx-job-progress${failed ? " failed" : ""}${idle ? " idle" : value == null && !finished ? " indeterminate" : ""}`} role={finished ? "status" : "progressbar"} aria-label={`${name} ${finished ? "job status" : "phase progress"}`}
     aria-valuemin={finished ? undefined : 0} aria-valuemax={finished ? undefined : 100} aria-valuenow={finished ? undefined : value ?? undefined} aria-valuetext={finished ? undefined : text}>
-    <span aria-hidden="true" className="cfx-progress-fill" style={{ width: fillWidth }} />
+    {!finished && <span aria-hidden="true" className="cfx-progress-fill" style={{ width: fillWidth }} />}
     <strong className="cfx-progress-label">{text}{failed && onDetails && <a className="cfx-progress-details" href="#cfx-worker-diagnostics"
       aria-label={`View failure details for ${name}`} onClick={event => { event.preventDefault(); onDetails(); }}>View details</a>}</strong>
   </div>;
